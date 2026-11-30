@@ -404,6 +404,8 @@ int main(int argc, char **argv)
     cmd_append(&cmd, "-O3");
     nob_cc_output(&cmd, "tgf");
     cmd_append(&cmd, "src/main.c", "src/ui.c", "libtgf.a");
+    /* Repeat TDLib after the archive so its symbols resolve even with --as-needed. */
+    cmd_append(&cmd, "-ltdjson");
 
     if (!cmd_run(&cmd)) return 1;
     return 0;
