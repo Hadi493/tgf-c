@@ -1153,13 +1153,24 @@ static void test_config_missing_sources(void) {
                         "Missing source_channels array\n");
 }
 
-static void test_config_key_case_insensitive(void) {
+static void test_config_key_case_sensitive(void) {
+    /* TD-16: config keys are now case-sensitive. Uppercase keys are not
+     * recognized. */
     write_file("config.json", "{\"API_ID\":2,\"API_HASH\":\"y\","
         "\"DEST_CHANNEL\":\"d\",\"SOURCE_CHANNELS\":[\"a\"]}");
     Config cfg;
+    CHECK_LL(config_load("config.json", &cfg), -1);
+    config_free(&cfg);
+
+    /* Lowercase keys still work. */
+    write_file("config.json", "{\"api_id\":2,\"api_hash\":\"y\","
+        "\"dest_channel\":\"d\",\"source_channels\":[\"a\"]}");
     CHECK_LL(config_load("config.json", &cfg), 0);
     CHECK_LL(cfg.api_id, 2);
     CHECK(strcmp(cfg.api_hash, "y") == 0);
+    CHECK(strcmp(cfg.dest_channel, "d") == 0);
+    CHECK_LL(cfg.num_sources, 1);
+    CHECK(strcmp(cfg.source_channels[0], "a") == 0);
     config_free(&cfg);
 }
 
@@ -1429,7 +1440,7 @@ int main(void) {
     run_test("config_missing_api_hash", test_config_missing_api_hash);
     run_test("config_missing_dest_channel", test_config_missing_dest_channel);
     run_test("config_missing_sources", test_config_missing_sources);
-    run_test("config_key_case_insensitive", test_config_key_case_insensitive);
+    run_test("config_key_case_sensitive", test_config_key_case_sensitive);
     run_test("config_boolean_is_strict", test_config_boolean_is_strict);
     run_test("config_direction_values", test_config_direction_values);
     run_test("config_non_string_sources", test_config_non_string_sources);
