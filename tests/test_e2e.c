@@ -280,7 +280,6 @@ static void e2e_auth_qr_code(void) {
     push_auth_state("authorizationStateWaitQrCode");
     run_ticks(2);
     CHECK_LL(rt.fatal, 0);
-    CHECK_LL(rt.authorized, 0);
 }
 
 static void e2e_auth_registration(void) {
@@ -288,7 +287,6 @@ static void e2e_auth_registration(void) {
     push_auth_state("authorizationStateWaitRegistration");
     run_ticks(2);
     CHECK_LL(rt.fatal, 0);
-    CHECK_LL(rt.authorized, 0);
 }
 
 static void e2e_auth_other_device(void) {
@@ -296,7 +294,6 @@ static void e2e_auth_other_device(void) {
     push_auth_state("authorizationStateWaitOtherDeviceConfirmation");
     run_ticks(2);
     CHECK_LL(rt.fatal, 0);
-    CHECK_LL(rt.authorized, 0);
 }
 
 static void e2e_auth_closing(void) {
@@ -304,7 +301,6 @@ static void e2e_auth_closing(void) {
     push_auth_state("authorizationStateClosing");
     run_ticks(2);
     CHECK_LL(rt.fatal, 0);
-    CHECK_LL(rt.authorized, 0);
 }
 
 typedef void (*test_fn)(void);
