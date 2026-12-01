@@ -57,6 +57,15 @@ void auth_submit(Runtime *rt, void *client, int kind, const char *value) {
     memset(payload, 0, sizeof(payload));
 }
 
+void auth_reprompt(Runtime *rt, tgf_auth_state st) {
+    if (!rt->emit) return;
+    tgf_event ev;
+    memset(&ev, 0, sizeof(ev));
+    ev.kind = TGF_EV_AUTH_STATE;
+    ev.auth = st;
+    rt->emit(rt, &ev);
+}
+
 void auth_handle(Runtime *rt, void *client, const char *json) {
     if (!strstr(json, "\"@type\":\"updateAuthorizationState\"")) return;
 
@@ -83,11 +92,21 @@ void auth_handle(Runtime *rt, void *client, const char *json) {
         emit_auth(rt, TGF_AUTH_CODE);
     } else if (strstr(json, "authorizationStateWaitPassword")) {
         emit_auth(rt, TGF_AUTH_PASSWORD);
+    } else if (strstr(json, "authorizationStateWaitQrCode")) {
+        emit_auth(rt, TGF_AUTH_QR_CODE);
+    } else if (strstr(json, "authorizationStateWaitRegistration")) {
+        emit_auth(rt, TGF_AUTH_REGISTRATION);
+    } else if (strstr(json, "authorizationStateWaitOtherDeviceConfirmation")) {
+        emit_auth(rt, TGF_AUTH_OTHER_DEVICE_CONFIRMATION);
     } else if (strstr(json, "authorizationStateReady")) {
         rt->authorized = 1;
         emit_auth(rt, TGF_AUTH_READY);
         emit_conn(rt, TGF_CONN_READY);
         resolve_destination(rt, client);
+    } else if (strstr(json, "authorizationStateClosing")) {
+        rt->authorized = 0;
+        emit_conn(rt, TGF_CONN_LOST);
+        emit_auth(rt, TGF_AUTH_CLOSING);
     } else if (strstr(json, "authorizationStateLoggingOut")) {
         rt->authorized = 0;
         emit_conn(rt, TGF_CONN_LOST);

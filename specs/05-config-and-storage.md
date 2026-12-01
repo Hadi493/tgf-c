@@ -221,10 +221,12 @@ migration are TDLib’s concern. Deleting `tdlib_db/` forces a new login.
   (`.gitignore:1-13`).
 - Only 16 files were tracked at baseline; no credentials are tracked.
 - `config.json` holds a live API hash. It must never be pasted into specs,
-  issues, or commits. `config.bak` is a second copy with the same secret.
+  issues, or commits. `config.bak` is a second copy with the same secret —
+  **delete it if present** (`.gitignore` covers `*.bak`).
 - Files are created with the process umask (typically `0644`); the TDLib
-  session file is `0600`. If the machine is shared, tighten permissions on
-  `config.json` and `config.bak` (TD-20).
+  session file is `0600`. **`config.json` and any `config.bak` must be made
+  `0600`** (`chmod 600 config.json config.bak`) before first use on a shared
+  machine; `tgf_config_save` writes with mode `0600` (`src/core_config.c:213`).
 - Rotating the API hash invalidates both files and requires a TDLib re-login
   only if the app credentials are rejected.
 
@@ -281,3 +283,4 @@ migration are TDLib’s concern. Deleting `tdlib_db/` forces a new login.
 | 2026-11-19 | Step 4.4b: new §4.3 pending journal (seq_pending.txt); TD-02 addressed; SC-05-09 added |
 | 2026-11-21 | Added optional `disabled_channels` array to schema for GUI per-source enable/disable; documented handle normalization and the core `tgf_config_load`/`save` contract. |
 | 2026-11-19 | Step 4.6: new enable_ordering key (ordering without backfill); TD-14 addressed |
+| 2026-11-30 | TD-20 addressed: §7 now requires `chmod 600` on `config.json` and `config.bak`, directs deletion of `config.bak` if present, and notes `tgf_config_save` writes with mode `0600`. |

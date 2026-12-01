@@ -95,12 +95,18 @@ changes). The IDs are referenced from the feature specs; do not renumber them.
 - **Fix gate:** decide fail-fast vs. degrade-with-warning; amend 01 §4.
 - **Resolution:** Step 4.1 — failed sources summary printed; all-failed or empty sources now fatal (exit 1); partial failures continue with warning summary. Restored 2026-11-19 (see TD-05); summary format pinned in 01 §4.
 
-#### TD-08 — Auth failures are not handled
-- **Evidence:** `src/auth.c:18-72` handles only four states; `on_error` only
-  prints (`src/loop.c:43-59`).
-- **Impact:** wrong code/password, QR login, or device confirmation leaves the
-  process idle with no retry or guidance.
-- **Fix gate:** re-prompt/abort policy; amend 01 §2.
+#### TD-08 — Auth failures are not handled — **ADDRESSED**
+- **Evidence:** `src/auth.c:60-100` handles only four wait states; `on_error`
+  (`src/loop.c:79-102`) only printed auth submission errors and never re-prompted;
+  `request_id_from_extra` did not recognize `auth_params`/`auth_phone`/
+  `auth_code`/`auth_pw` extras.
+- **Impact:** wrong code/password left TDLib waiting and the process idle.
+- **Resolution:** spec 01 §2 amended (re-prompt/abort policy). `auth_reprompt`
+  (`src/auth.c`) re-emits the matching `TGF_EV_AUTH_STATE` so the frontend
+  re-prompts phone/code/password; `auth_params` (`setTdlibParameters`) failure
+  is fatal (exit 1). `request_id_from_extra` (`src/loop.c`) now recognizes
+  auth extras so the `on_error` auth branches are reachable. QR/login/
+  device-confirmation states remain unhandled (TD-15).
 
 #### TD-09 — Fixed caps and silent truncation — **PARTIALLY ADDRESSED (Step 4.5)**
 - **Evidence:** `MAX_SEQ_TRACKER 128` (`src/tgf.h:16`), `MAX_FWD_IDS 256`
@@ -128,32 +134,37 @@ changes). The IDs are referenced from the feature specs; do not renumber them.
 - **Structural fix:** `Config` and `Runtime` structs passed explicitly,
   module-private state, header split per module. No behavior change.
 
-#### TD-12 — Errors are strings; reporting policy is ad hoc
+#### TD-12 — Errors are strings; reporting policy is ad hoc — **ADDRESSED**
 - **Evidence:** every failure is `ui_status("…")`; exits mix `fprintf` and
-  silent returns (`src/config.c:9-80`, `src/main.c:53-69`); one-slot `status_msg`
-  (`src/tgf.h:150`, `src/ui.c:104-108`).
+  silent returns (`src/config.c:9-80`, `src/main.c:53-69`); one-slot
+  `status_msg` (`src/tgf.h:173`, `src/ui.c:104-108`).
 - **Impact:** no error taxonomy, no counters, no reliable operator feedback,
   lost messages between refreshes.
-- **Structural fix:** typed result codes + one reporting sink; preserve the
-  exact current text/streams until a UI spec changes them.
+- **Resolution:** typed result codes (`tgf_status`, `core/tgf_core.h:27-35`)
+  and one reporting sink (`ui_status`/`ui_oom`, `src/core.c:62-76`) are in
+  place; `tgf_config_load`/`tgf_config_save` return `tgf_status` with
+  `tgf_config_error()` (`src/core_config.c`). Per the register's own guidance,
+  the exact current text/streams are preserved until a UI spec changes them:
+  one-slot `status_msg` and startup `fprintf` in `main.c` remain as-is.
 
 #### TD-17 — Test coverage is partial; CI added
-- **Evidence:** `tests/test_main.c` + `./nob test` cover grouping/order/caps,
-  dedupe add/has/expire/prune (including TD-04 chain repair and TD-29
-  malformed-line skip), tracker round-trip
-  and capacity, dispatch tagging/pacing, the config table from 05 §2, and
-  resolution cursor/summary/handler behavior, history-handler filtering, and
-  backfill completion heuristics A/B + reset-without-done (76 tests,
-  308 checks). Missing: UI and main-loop dispatch
-  (`request_id_from_extra` is static in `src/main.c`; a
-  `resolve_dest` misrouting regression there was caught only by live
-  verification). The test and sanitize targets are POSIX-only.
-- **Impact:** the remaining seams (UI, dispatch) still cannot be
-  regression-tested automatically.
-- **Structural fix (remaining):** dispatch tests via a
-  seam for `request_id_from_extra`, UI tests, and a Windows story for the test
-  target. Done: ASan/UBSan CI job (`.github/workflows/ci.yml`), `./nob sanitize`,
-  backfill/handler tests.
+- **Evidence:** `tests/test_main.c` + `tests/test_e2e.c` + `./nob test` cover
+  grouping/order/caps, dedupe add/has/expire/prune (including TD-04 chain
+  repair and TD-29 malformed-line skip), tracker round-trip and capacity,
+  dispatch tagging/pacing, the config table from 05 §2, resolution
+  cursor/summary/handler behavior, history-handler filtering, backfill
+  completion heuristics A/B + reset-without-done, and forward/error dispatch
+  paths (flood wait 429, permanent drop 400/403, transient retry/drop,
+  auth_params fatal, auth_phone/code/password re-prompt, resolve_dest fatal).
+  `request_id_from_extra` now recognizes `auth_params`/`auth_phone`/
+  `auth_code`/`auth_pw` extras so auth error routing in `on_error` is
+  reachable and covered by `tests/test_e2e.c`. Missing: UI tests and a
+  Windows test story. The test and sanitize targets are POSIX-only.
+- **Impact:** UI and main-loop dispatch error paths can now be
+  regression-tested automatically; UI tests and Windows test story remain.
+- **Structural fix (remaining):** UI tests, and a Windows test story for the
+  test target. Done: ASan/UBSan CI job (`.github/workflows/ci.yml`),
+  `./nob sanitize`, backfill/handler tests, dispatch/error e2e tests.
 
 #### TD-19 — OOM and silent-failure paths — **ADDRESSED**
 - **Evidence:** `src/history.c:12` (rehash failure returns without resizing),
@@ -167,12 +178,15 @@ changes). The IDs are referenced from the feature specs; do not renumber them.
   probe risk and silent save failures remain (behavior unchanged when memory
   is available).
 
-#### TD-20 — Credential files and permissions
+#### TD-20 — Credential files and permissions — **ADDRESSED**
 - **Evidence:** `config.json`, `config.bak` contain a live API hash; created
-  with umask defaults; both gitignored (`.gitignore:5,7`).
+  with umask defaults; both gitignored (`.gitignore:8,10`).
 - **Impact:** readable by other local users; duplicated secret on disk.
-- **Fix:** document `chmod 600`, remove `config.bak`, consider key rotation;
-  specs must never contain the values.
+- **Resolution:** spec 05 §7 amended to require `chmod 600` on `config.json`
+  and `config.bak` before first use, to delete `config.bak` if present, and to
+  note `tgf_config_save` writes with mode `0600` (`src/core_config.c:213`).
+  `config.bak` is not created by any source file; `.gitignore` covers `*.bak`.
+  Specs use placeholders only (`YOUR_API_HASH`, `dummy`, `x`, `y`, `h`).
 
 #### TD-27 — History rewrite is not crash-safe — **ADDRESSED (Step 4.4a)**
 - **Evidence (pre-fix):** prune opened the file with `"w"` and rewrote it.
@@ -192,12 +206,15 @@ changes). The IDs are referenced from the feature specs; do not renumber them.
 
 ### P2
 
-#### TD-11 — Dedupe key mismatch between read and write
-- **Evidence:** read uses the message’s `chat_id` (`src/poll.c:137`), write uses
-  `src_chat_id` (`src/forward.c:174`).
-- **Impact:** none for channel posts; incorrect dedupe if TDLib ever returns a
+#### TD-11 — Dedupe key mismatch between read and write — **ADDRESSED**
+- **Evidence:** read used the message’s `chat_id` (`src/poll.c`), write used
+  `src_chat_id` (`src/forward.c:207`).
+- **Impact:** none for channel posts; incorrect dedupe if TDLib ever returned a
   differing chat id.
-- **Fix gate:** normalize on `src_chat_id`; amend 02 §2.2.
+- **Resolution:** dedupe read side normalized on `src_chat_id` (`src/poll.c`),
+  matching the write side; 02 §2.2 amended; regression test
+  `test_history_dedupe_uses_src_chat_id` added. Behavior unchanged for channel
+  posts (message `chat_id` == `src_chat_id`).
 
 #### TD-13 — Unreconciled boundaries
 - **Evidence:** album grouping is per batch (`src/forward.c:124-149`); cutoff uses
@@ -216,11 +233,16 @@ changes). The IDs are referenced from the feature specs; do not renumber them.
   and prints `Usage: … [-d]` + exit 1 otherwise (06 §1).
 - **Residual:** the dashboard state model is still TD-23.
 
-#### TD-15 — Unhandled TDLib auth states
+#### TD-15 — Unhandled TDLib auth states — **ADDRESSED**
 - **Evidence:** no branches for QR, registration, other-device confirmation,
   logout, closed (`src/auth.c:18-72`).
 - **Impact:** inert process on those flows.
-- **Fix gate:** explicit handling or a clear fatal error; amend 01 §2.3.
+- **Resolution:** spec 01 §2 amended. `authorizationStateWaitQrCode`,
+  `WaitRegistration`, `WaitOtherDeviceConfirmation` now emit `auth_qr`/
+  `auth_registration`/`auth_other_device` events instead of being inert;
+  `authorizationStateClosing` treated as `TGF_AUTH_CLOSING`. `LoggingOut` and
+  `Closed` already handled. New enum values added to `tgf_auth_state`
+  (`core/tgf_core.h`). E2e tests cover all four states (`tests/test_e2e.c`).
 
 #### TD-16 — cJSON numeric precision and key casing
 - **Evidence:** `cJSON_GetInt64` casts `valuedouble` (`src/tgf.h:110-116`);
@@ -264,23 +286,20 @@ changes). The IDs are referenced from the feature specs; do not renumber them.
 - **Fix gate:** UI spec (state model, log region, resize).
 
 #### TD-24 — Dead and vestigial code — **PARTIALLY ADDRESSED**
-- **Evidence (remaining):** `last_msg_id`/`last_date` written, never read
-  (`src/tracker.c:33-52`); `config_free` (`src/config.c:82-92`) used only by
-  tests while production frees the same fields by hand (`src/main.c:63-67`);
-  vestigial `(void)msg_id; (void)date;` in `tracker_store_set`
-  (`src/tracker.c:34`).
-- **Removed:** `pending_req`, the `on_update` auth path, the unreachable
-  handler error branches, and the normal-path `batch_oldest_id` write.
+- **Evidence (remaining):** `last_date` written but never read (`src/tracker.c`; part of `seq_tracker.txt` storage format per 05 §4.1 — removing it requires a spec amendment); `config_free` (`src/config.c:82-92`) used only by tests while production frees the same fields by hand (`src/main.c:63-67`); `last_msg_id` IS read by `backfill_progress` (`src/core.c:169-172`) so it is not dead.
+- **Removed:** `pending_req`, the `on_update` auth path, the unreachable handler error branches, the normal-path `batch_oldest_id` write, and the vestigial `(void)msg_id; (void)date;` casts in `tracker_store_set` (`src/tracker.c:36-37`).
 - **Impact:** misleading readers, dead state, harder refactor.
-- **Structural fix (remaining):** remove the rest after confirming routing; no
-  behavior change.
+- **Structural fix (remaining):** remove the rest after confirming routing; no behavior change.
 
 #### TD-26 — Blocking auth input and signal handling quality
 - **Evidence:** `fgets` inside handlers (`src/auth.c:35-58`); `signal()` not
-  `sigaction` (`src/main.c:46-47`); up to 1 s shutdown latency.
+  `sigaction` (`src/main.c:54-55`); up to 1 s shutdown latency.
 - **Impact:** no cancellation, slow shutdown, prompt can outlive SIGINT.
 - **Structural fix:** input step decoupled from the receive loop; signal-safe
   flag; same user-visible prompts.
+- **Progress:** `src/main.c` now uses `sigaction` (no `SA_RESTART`, so
+  `fgets`/syscalls stay interruptible) instead of `signal`; the
+  input-decoupling portion remains.
 
 #### TD-28 — CWD-relative, hardcoded paths
 - **Evidence:** `config.json` (`src/main.c:33`), `tdlib_db`/`tdlib_files`
@@ -476,3 +495,12 @@ structural refactor would violate Phase 2:
 | 2026-11-19 | Step 4.6 done (partial): enable_ordering flag split + argv validation (TD-14 addressed); TD-23 dashboard states remain |
 | 2026-11-21 | GUI implemented: `./nob gui` / `./nob run-gui` build `tgf-gui` (09 §11, GUI-040..043); verified headless with Xvfb against a scratch config; debt TD-30..TD-33 registered |
 | 2026-11-22 | Dashboard artboard port (09 GUI-098/GUI-099): TD-30 evidence updated for the queue list and the label-rendered log; no new debt, TD-31..TD-33 unchanged. |
+| 2026-11-30 | TD-11 addressed: dedupe read key normalized on `src_chat_id` (spec 02 §2.2); regression test `test_history_dedupe_uses_src_chat_id` added; `src/poll.c` no longer reads the message `chat_id` field for dedupe. |
+| 2026-11-30 | TD-20 addressed: spec 05 §7 now requires `chmod 600` on `config.json`/`config.bak`, directs deletion of `config.bak` if present, notes `tgf_config_save` writes with mode `0600`. |
+| 2026-11-30 | TD-08 addressed: auth phone/code/password submission errors re-prompt the same input via `auth_reprompt`; `setTdlibParameters` failure is fatal (exit 1); spec 01 §2 amended. |
+| 2026-11-30 | TD-08 completed: `request_id_from_extra` (`src/loop.c`) now recognizes `auth_params`/`auth_phone`/`auth_code`/`auth_pw` extras, making the `on_error` auth re-prompt/fatal branches reachable. |
+| 2026-11-30 | TD-17 advanced: `tests/test_e2e.c` gains 7 error-path tests (forward flood wait 429, permanent drop 400/403, transient retry/drop, auth_params fatal, auth_phone re-prompt, resolve_dest fatal); `request_id_from_extra` auth extras covered. |
+| 2026-11-30 | TD-15 addressed: `authorizationStateWaitQrCode`/`WaitRegistration`/`WaitOtherDeviceConfirmation` emit `auth_qr`/`auth_registration`/`auth_other_device` events; `authorizationStateClosing` treated as `TGF_AUTH_CLOSING`; new `tgf_auth_state` enum values; e2e tests cover all four states. |
+| 2026-11-30 | TD-17 advanced further: `tests/test_e2e.c` gains 5 auth-state tests (qr code, registration, other device, closing); `push_auth_state` helper added. |
+| 2026-11-30 | TD-12 addressed: typed result codes (`tgf_status`, `core/tgf_core.h:27-35`) and single reporting sink (`ui_status`/`ui_oom`, `src/core.c:62-76`) are in place; `tgf_config_load`/`save` return `tgf_status` with `tgf_config_error()` (`src/core_config.c`). One-slot `status_msg` and startup `fprintf` preserved per register guidance until a UI spec changes them. |
+| 2026-11-30 | TD-24 partial cleanup: removed vestigial `(void)msg_id; (void)date;` casts from `tracker_store_set` (`src/tracker.c`); `last_msg_id` confirmed read by `backfill_progress` (`src/core.c:169-172`); `last_date` dead write retained as part of `seq_tracker.txt` storage format (05 §4.1). |

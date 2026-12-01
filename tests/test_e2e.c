@@ -18,6 +18,19 @@ static int checks = 0, failures = 0;
     if (a_ != e_) { failures++; fprintf(stderr, "FAIL %s:%d: %s == %lld, expected %lld\n", __FILE__, __LINE__, #actual, a_, e_); } \
 } while (0)
 
+#define CHECK(cond) do { \
+    checks++; \
+    if (!(cond)) { failures++; fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond); } \
+} while (0)
+
+#define CHECK_STR_CONTAINS(haystack, needle) do { \
+    checks++; \
+    if (!strstr((haystack), (needle))) { \
+        failures++; fprintf(stderr, "FAIL %s:%d: \"%s\" does not contain \"%s\"\n", \
+                __FILE__, __LINE__, (haystack), (needle)); \
+    } \
+} while (0)
+
 void ui_status(const char *msg) { snprintf(rt.status_msg, sizeof(rt.status_msg), "%s", msg); }
 void ui_oom(const char *msg) { ui_status(msg); }
 void ui_forwarded(const char *s, const char *d) { (void)s; (void)d; }
@@ -41,10 +54,28 @@ static void push_history(long long src, cJSON *arr) {
     char *s = cJSON_PrintUnformatted(r); fake_push(s); free(s); cJSON_Delete(r);
 }
 
+static void push_auth_state(const char *state_type) {
+    cJSON *inner = cJSON_CreateObject();
+    cJSON_AddStringToObject(inner, "@type", state_type);
+    cJSON *r = cJSON_CreateObject();
+    cJSON_AddStringToObject(r, "@type", "updateAuthorizationState");
+    cJSON_AddItemToObject(r, "authorization_state", inner);
+    char *s = cJSON_PrintUnformatted(r); fake_push(s); free(s); cJSON_Delete(r);
+}
+
 static void push_ok(const char *extra) {
     cJSON *r = cJSON_CreateObject();
     cJSON_AddStringToObject(r, "@type", "ok");
     cJSON_AddStringToObject(r, "@extra", extra);
+    char *s = cJSON_PrintUnformatted(r); fake_push(s); free(s); cJSON_Delete(r);
+}
+
+static void push_error(const char *extra, int code, const char *message) {
+    cJSON *r = cJSON_CreateObject();
+    cJSON_AddStringToObject(r, "@type", "error");
+    cJSON_AddStringToObject(r, "@extra", extra);
+    cJSON_AddNumberToObject(r, "code", (double)code);
+    if (message) cJSON_AddStringToObject(r, "message", message);
     char *s = cJSON_PrintUnformatted(r); fake_push(s); free(s); cJSON_Delete(r);
 }
 
@@ -181,6 +212,101 @@ static void e2e_backfill_asc(void) {
     CHECK_LL(n, 3); CHECK_LL(f[0], 10); CHECK_LL(f[1], 20); CHECK_LL(f[2], 30);
 }
 
+static void e2e_forward_flood_wait(void) {
+    setup(0, 1, 0, 0);
+    cJSON *arr = cJSON_CreateArray();
+    cJSON_AddItemToArray(arr, msg_obj(10, 100, 0, 0, -100123));
+    push_history(-100123, arr);
+    push_error("fwd_-100123_10", 429, "Too Many Requests: retry after 30");
+    run_ticks(3);
+    CHECK(rt.fwd_flood_until > (double)time(NULL) + 25);
+    CHECK_STR_CONTAINS(rt.status_msg, "Flood wait: pausing 30s");
+    CHECK_LL(rt.fwd_inflight_active, false);
+    CHECK_LL(rt.fwd_queue_count, 1);
+}
+
+static void e2e_forward_permanent_drop(void) {
+    setup(0, 1, 0, 0);
+    cJSON *arr = cJSON_CreateArray();
+    cJSON_AddItemToArray(arr, msg_obj(10, 100, 0, 0, -100123));
+    push_history(-100123, arr);
+    push_error("fwd_-100123_10", 403, "Forbidden");
+    run_ticks(3);
+    CHECK_LL(rt.fwd_inflight_active, false);
+    CHECK_LL(rt.fwd_queue_count, 0);
+    CHECK_STR_CONTAINS(rt.status_msg, "Forward dropped (permanent error 403)");
+}
+
+static void e2e_forward_transient_drop(void) {
+    setup(0, 1, 0, 0);
+    cJSON *arr = cJSON_CreateArray();
+    cJSON_AddItemToArray(arr, msg_obj(10, 100, 0, 0, -100123));
+    push_history(-100123, arr);
+    push_error("fwd_-100123_10", 500, "Internal server error");
+    push_error("fwd_-100123_10", 500, "Internal server error");
+    push_error("fwd_-100123_10", 500, "Internal server error");
+    run_ticks(6);
+    CHECK_LL(rt.fwd_inflight_active, false);
+    CHECK_LL(rt.fwd_queue_count, 0);
+    CHECK_STR_CONTAINS(rt.status_msg, "Forward dropped after 3 attempts");
+}
+
+static void e2e_auth_params_fatal(void) {
+    setup(0, 1, 0, 0);
+    push_error("auth_params", 400, "Invalid api_id");
+    run_ticks(2);
+    CHECK_LL(rt.fatal, 1);
+    CHECK_STR_CONTAINS(rt.fatal_msg, "Failed to set TDLib parameters");
+}
+
+static void e2e_auth_phone_reprompt(void) {
+    setup(0, 1, 0, 0);
+    push_error("auth_phone", 400, "Invalid phone");
+    run_ticks(2);
+    CHECK_LL(rt.fatal, 0);
+    CHECK_STR_CONTAINS(rt.status_msg, "ERROR [auth_phone]");
+}
+
+static void e2e_resolve_dest_fatal(void) {
+    setup(0, 1, 0, 0);
+    push_error("resolve_dest", 400, "chat not found");
+    run_ticks(2);
+    CHECK_LL(rt.fatal, 1);
+    CHECK_STR_CONTAINS(rt.fatal_msg, "Failed to resolve destination");
+}
+
+static void e2e_auth_qr_code(void) {
+    setup(0, 1, 0, 0);
+    push_auth_state("authorizationStateWaitQrCode");
+    run_ticks(2);
+    CHECK_LL(rt.fatal, 0);
+    CHECK_LL(rt.authorized, 0);
+}
+
+static void e2e_auth_registration(void) {
+    setup(0, 1, 0, 0);
+    push_auth_state("authorizationStateWaitRegistration");
+    run_ticks(2);
+    CHECK_LL(rt.fatal, 0);
+    CHECK_LL(rt.authorized, 0);
+}
+
+static void e2e_auth_other_device(void) {
+    setup(0, 1, 0, 0);
+    push_auth_state("authorizationStateWaitOtherDeviceConfirmation");
+    run_ticks(2);
+    CHECK_LL(rt.fatal, 0);
+    CHECK_LL(rt.authorized, 0);
+}
+
+static void e2e_auth_closing(void) {
+    setup(0, 1, 0, 0);
+    push_auth_state("authorizationStateClosing");
+    run_ticks(2);
+    CHECK_LL(rt.fatal, 0);
+    CHECK_LL(rt.authorized, 0);
+}
+
 typedef void (*test_fn)(void);
 static void run_test(const char *name, test_fn fn) {
     int before = failures;
@@ -200,6 +326,16 @@ int main(void) {
     run_test("e2e_dedupe_across_polls", e2e_dedupe_across_polls);
     run_test("e2e_delay_gate", e2e_delay_gate);
     run_test("e2e_backfill_asc", e2e_backfill_asc);
+    run_test("e2e_forward_flood_wait", e2e_forward_flood_wait);
+    run_test("e2e_forward_permanent_drop", e2e_forward_permanent_drop);
+    run_test("e2e_forward_transient_drop", e2e_forward_transient_drop);
+    run_test("e2e_auth_params_fatal", e2e_auth_params_fatal);
+    run_test("e2e_auth_phone_reprompt", e2e_auth_phone_reprompt);
+    run_test("e2e_resolve_dest_fatal", e2e_resolve_dest_fatal);
+    run_test("e2e_auth_qr_code", e2e_auth_qr_code);
+    run_test("e2e_auth_registration", e2e_auth_registration);
+    run_test("e2e_auth_other_device", e2e_auth_other_device);
+    run_test("e2e_auth_closing", e2e_auth_closing);
     reset_state();
     chdir("/");
     rmdir(dir);

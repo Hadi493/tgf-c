@@ -95,10 +95,11 @@ Notes:
 - Filters run in the order id-zero → dedupe → cutoff.
 - Messages in one response are not deduplicated against each other; TDLib
   returns unique ids.
-- `history_has` uses the **message’s own `chat_id` field**
-  (`src/poll.c:134`, `133`), while `process_msgs` records with `src_chat_id`
-  (`src/forward.c:174`). For channel posts these are identical. For any response
-  where they differ, dedupe and recording use different keys (TD-11).
+- `history_has` is called with `src_chat_id` (the `@extra`-derived source id;
+  dedupe call site in `src/poll.c`), and `process_msgs` records with the same
+  `src_chat_id` (`src/forward.c:207`), so dedupe and recording share one key.
+  For channel posts the message's own `chat_id` field equals `src_chat_id`.
+  TD-11 is closed by normalizing the read side on `src_chat_id`.
 - Memory: one temporary array of up to 10,000 `PendingMsg` (32 B each) per
   response.
 - The response order (newest first) is preserved into `process_msgs` when
@@ -243,3 +244,4 @@ Changing `history_window_hours` between runs changes both behaviors at once:
 | 2026-11-19 | Step 4.3 cross-reference: marking stays at enqueue; delivery pursued by 03 §7 retry policy |
 | 2026-11-19 | Step 4.4a: prune rewrite is tmp+rename (TD-27 addressed) |
 | 2026-11-19 | Step 4.5: full history page publishes a warning (TD-09 partial) |
+| 2026-11-30 | TD-11 closed: dedupe read side normalized on `src_chat_id` to match the write side in `process_msgs`; §2.2 note retired. |
