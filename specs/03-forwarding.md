@@ -53,11 +53,14 @@ For a non-album message at index `i` (`src/forward.c:96-123`):
 
 Consequences (all current behavior, not bugs to fix in a structural refactor):
 
-- **The parent is not marked as forwarded.** If the parent is also present in
-  the same batch, it will be processed later as a normal message and forwarded
-  a second time. The destination can therefore receive the parent twice: once
-  as part of the reply chain and once standalone. It also happens if the parent
-  was forwarded in an earlier poll.
+- **The parent is marked as grouped when present in the same batch.** The parent
+  id is still appended to the child's reply-chain job first, but the parent is
+  marked grouped and added to the marks list so it is not processed again as a
+  standalone message. If the parent appears before the child in processing order
+  (e.g. ascending sort puts older parents first), the parent is forwarded as a
+  standalone job first; when the child is processed later, the parent is already
+  grouped and is omitted from the child's reply-chain job — no duplication.
+  TD-22 addressed.
 - A parent outside the current cutoff window is still forwarded, because the
   decision happened before the cutoff.
 - Depth is exactly one. A parent that itself replies to something does not pull
@@ -65,7 +68,7 @@ Consequences (all current behavior, not bugs to fix in a structural refactor):
 - Children beyond the 255th are marked forwarded but omitted from the job, i.e.
   silently dropped (TD-09 residual; rare — requires 256+ direct replies in one
   batch).
-- `reply_to` is read from the message’s `reply_to.message_id` field
+- `reply_to` is read from the message's `reply_to.message_id` field
   (`src/poll.c:83-84`, `142-143`); absent → 0.
 
 ## 4. Albums
@@ -306,3 +309,4 @@ success. Un-marking the dedupe entry on failure is deliberately **not** done
 | 2026-11-19 | Step 4.5: album grouping splits >256-member albums (overflow fixed, no loss); transport_send drops truncated requests instead of sending; reply-child excess remains a documented residual; SC-03-11 added |
 | 2026-11-19 | Step 4.6: ordering active when enable_sequential_forwarding OR enable_ordering (TD-14) |
 | 2026-11-21 | Fixed queue growth across a non-zero head: live jobs are linearized and `head` reset to 0. The old in-place `realloc` reinterpreted the ring under the new modulus and exposed uninitialized jobs, crashing on the 1025th enqueue. §5.1, §8 and SC-03-12 updated. |
+| 2026-11-30 | TD-22: reply parent marked as grouped when present in the same batch; parent omitted from child's reply-chain job if already grouped; no parent duplication. §3 amended. |

@@ -270,13 +270,17 @@ changes). The IDs are referenced from the feature specs; do not renumber them.
 - **Fix:** platform-specific redirect, library discovery, and loader-path
   flags; document supported platforms in 07.
 
-#### TD-22 — Reply parent duplication
-- **Evidence:** the parent id is injected into the child job but the parent is
-  not marked grouped (`src/forward.c:101`, `116-123`).
+#### TD-22 — Reply parent duplication — **ADDRESSED**
+- **Evidence:** the parent id was injected into the child job but the parent was
+  not marked grouped (`src/forward.c`).
 - **Impact:** duplicate parent in the destination when the parent is in the
   same batch or was forwarded earlier.
-- **Fix gate:** mark the parent grouped (changes historical behavior) or
-  dedupe forwarded ids; amend 03 §3.
+- **Resolution:** spec 03 §3 amended. `group_batch` now marks the reply parent
+  grouped when present in the same batch (`src/forward.c`), and omits the
+  parent from the child's reply-chain job if already grouped. Regression tests
+  `test_reply_chain_and_parent_duplicate` and
+  `test_reply_parent_before_child_ascending` added to `tests/test_main.c`.
+  Behavior changed: parent is no longer duplicated in the destination.
 
 #### TD-23 — Dashboard UX
 - **Evidence:** literal `ACTIVE` (`src/ui.c:59`), last-source-only line
@@ -504,3 +508,4 @@ structural refactor would violate Phase 2:
 | 2026-11-30 | TD-17 advanced further: `tests/test_e2e.c` gains 5 auth-state tests (qr code, registration, other device, closing); `push_auth_state` helper added. |
 | 2026-11-30 | TD-12 addressed: typed result codes (`tgf_status`, `core/tgf_core.h:27-35`) and single reporting sink (`ui_status`/`ui_oom`, `src/core.c:62-76`) are in place; `tgf_config_load`/`save` return `tgf_status` with `tgf_config_error()` (`src/core_config.c`). One-slot `status_msg` and startup `fprintf` preserved per register guidance until a UI spec changes them. |
 | 2026-11-30 | TD-24 partial cleanup: removed vestigial `(void)msg_id; (void)date;` casts from `tracker_store_set` (`src/tracker.c`); `last_msg_id` confirmed read by `backfill_progress` (`src/core.c:169-172`); `last_date` dead write retained as part of `seq_tracker.txt` storage format (05 §4.1). |
+| 2026-11-30 | TD-22 addressed: reply parent marked grouped when present in the same batch; parent omitted from child's reply-chain job if already grouped; no parent duplication. Spec 03 §3 amended; regression tests added to `tests/test_main.c`. |

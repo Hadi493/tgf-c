@@ -274,12 +274,34 @@ static void test_reply_chain_and_parent_duplicate(void) {
         make_msg(3, 0, 0, 100),
     };
     process_msgs(&rt, -100123, msgs, 2);
-    CHECK_LL(rt.fwd_queue_count, 2);
+    /* TD-22: parent marked grouped, not forwarded again as standalone. */
+    CHECK_LL(rt.fwd_queue_count, 1);
     CHECK_LL(rt.fwd_queue[0].count, 2);
     CHECK_LL(rt.fwd_queue[0].ids[0], 3);
     CHECK_LL(rt.fwd_queue[0].ids[1], 10);
+    CHECK(history_store_has(&rt.history, &rt.cfg, -100123, 3));
+    CHECK(history_store_has(&rt.history, &rt.cfg, -100123, 10));
+    CHECK_LL(rt.history.count, 2);
+}
+
+static void test_reply_parent_before_child_ascending(void) {
+    /* TD-22: parent (older, date 100) processed first in ascending order;
+     * child (newer, date 200) omits already-grouped parent from its job. */
+    rt.cfg.enable_sequential_forwarding = 1;
+    rt.cfg.sequence_direction = 0;
+    PendingMsg msgs[2] = {
+        make_msg(10, 0, 3, 200),
+        make_msg(3, 0, 0, 100),
+    };
+    process_msgs(&rt, -100123, msgs, 2);
+    CHECK_LL(rt.fwd_queue_count, 2);
+    CHECK_LL(rt.fwd_queue[0].count, 1);
+    CHECK_LL(rt.fwd_queue[0].ids[0], 3);
     CHECK_LL(rt.fwd_queue[1].count, 1);
-    CHECK_LL(rt.fwd_queue[1].ids[0], 3);
+    CHECK_LL(rt.fwd_queue[1].ids[0], 10);
+    CHECK(history_store_has(&rt.history, &rt.cfg, -100123, 3));
+    CHECK(history_store_has(&rt.history, &rt.cfg, -100123, 10));
+    CHECK_LL(rt.history.count, 2);
 }
 
 static void test_album_batch_ordering(void) {
@@ -1348,6 +1370,7 @@ int main(void) {
     run_test("sequential_asc", test_sequential_asc);
     run_test("sequential_desc", test_sequential_desc);
     run_test("reply_chain_and_parent_duplicate", test_reply_chain_and_parent_duplicate);
+    run_test("reply_parent_before_child_ascending", test_reply_parent_before_child_ascending);
     run_test("album_batch_ordering", test_album_batch_ordering);
     run_test("album_split_across_batches", test_album_split_across_batches);
     run_test("album_ignores_reply_parent", test_album_ignores_reply_parent);

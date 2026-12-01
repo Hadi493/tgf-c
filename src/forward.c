@@ -118,7 +118,15 @@ GroupResult group_batch(const PendingMsg *msgs, int count, int order) {
         if (sorted[i].album_id == 0) {
             long long ids[MAX_FWD_IDS];
             int id_count = 0;
-            if (sorted[i].reply_to_msg_id) ids[id_count++] = sorted[i].reply_to_msg_id;
+            if (sorted[i].reply_to_msg_id) {
+                int parent_grouped = 0;
+                for (int k = 0; k < count; k++)
+                    if (grouped[k] && sorted[k].id == sorted[i].reply_to_msg_id) {
+                        parent_grouped = 1;
+                        break;
+                    }
+                if (!parent_grouped) ids[id_count++] = sorted[i].reply_to_msg_id;
+            }
             ids[id_count++] = sorted[i].id;
             for (int k = 0; k < count; k++)
                 if (!grouped[k] && k != i && sorted[k].reply_to_msg_id == sorted[i].id &&
@@ -144,6 +152,18 @@ GroupResult group_batch(const PendingMsg *msgs, int count, int order) {
                     marks[r.mark_count].date = sorted[k].date;
                     r.mark_count++;
                     grouped[k] = 1;
+                }
+            }
+            /* Mark the reply parent grouped if present in this batch, so it is not
+             * forwarded again as a standalone message (TD-22). */
+            if (sorted[i].reply_to_msg_id) {
+                for (int k = 0; k < count; k++) {
+                    if (!grouped[k] && k != i && sorted[k].id == sorted[i].reply_to_msg_id) {
+                        marks[r.mark_count].id = sorted[k].id;
+                        marks[r.mark_count].date = sorted[k].date;
+                        r.mark_count++;
+                        grouped[k] = 1;
+                    }
                 }
             }
         } else {
