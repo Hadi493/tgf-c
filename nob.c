@@ -26,7 +26,9 @@ static int check_system_td(void)
 {
     return nob_file_exists("/usr/lib/libtdjson.so") ||
            nob_file_exists("/usr/local/lib/libtdjson.so") ||
-           nob_file_exists("/usr/lib/x86_64-linux-gnu/libtdjson.so");
+           nob_file_exists("/usr/lib/x86_64-linux-gnu/libtdjson.so") ||
+           nob_file_exists("tdjson.dll") ||
+           nob_file_exists("tdjson.lib");
 }
 
 static int ensure_td_source(void)
@@ -51,7 +53,11 @@ static int cmake_available(void)
 {
     Cmd c = {0};
     cmd_append(&c, "cmake", "--version");
+#ifdef _WIN32
+    return cmd_run(&c, .stdout_path = "nul", .stderr_path = "nul");
+#else
     return cmd_run(&c, .stdout_path = "/dev/null", .stderr_path = "/dev/null");
+#endif
 }
 
 static int build_td(void)
@@ -258,6 +264,10 @@ static int build_libtgf(void)
 }
 
 static int build_gui(void) {
+#ifdef _WIN32
+    nob_log(NOB_ERROR, "GUI build is not supported on Windows yet");
+    return 0;
+#endif
     Cmd chk = {0};
     cmd_append(&chk, "pkg-config", "--exists", "gtk4", "libadwaita-1");
     if (!cmd_run(&chk, .stdout_path = "/dev/null", .stderr_path = "/dev/null")) {

@@ -87,6 +87,8 @@ static void refresh_stats(GuiDashboard *p) {
 
 static void refresh_sources(GuiDashboard *p) {
     GuiState *s = &p->bridge->state;
+    if (s->source_count == p->prev_source_count) return;
+    p->prev_source_count = s->source_count;
     gtk_list_box_remove_all(p->source_list);
     for (int i = 0; i < s->source_count; i++) {
         GuiSourceRow *r = &s->sources[i];
@@ -147,6 +149,8 @@ static void refresh_sources(GuiDashboard *p) {
 
 static void refresh_queue(GuiDashboard *p) {
     GuiState *s = &p->bridge->state;
+    if (s->queue_len == p->prev_queue_len) return;
+    p->prev_queue_len = s->queue_len;
     gtk_list_box_remove_all(p->queue_list);
     if (s->queue_len == 0) {
         GtkWidget *row = gtk_list_box_row_new();

@@ -41,7 +41,7 @@ int config_load(const char *path, Config *out) {
     }
 
     cJSON *v;
-    v = cJSON_GetObjectItem(root, "api_id");
+    v = cJSON_GetObjectItemCaseSensitive(root, "api_id");
     if (!v || !cJSON_IsNumber(v)) {
         fprintf(stderr, "Missing api_id\n");
         cJSON_Delete(root);
@@ -49,7 +49,7 @@ int config_load(const char *path, Config *out) {
     }
     out->api_id = (int)v->valuedouble;
 
-    v = cJSON_GetObjectItem(root, "api_hash");
+    v = cJSON_GetObjectItemCaseSensitive(root, "api_hash");
     if (!v || !cJSON_IsString(v)) {
         fprintf(stderr, "Missing api_hash\n");
         cJSON_Delete(root);
@@ -62,7 +62,7 @@ int config_load(const char *path, Config *out) {
         return -1;
     }
 
-    v = cJSON_GetObjectItem(root, "dest_channel");
+    v = cJSON_GetObjectItemCaseSensitive(root, "dest_channel");
     if (!v || !cJSON_IsString(v)) {
         fprintf(stderr, "Missing dest_channel\n");
         cJSON_Delete(root);
@@ -75,7 +75,7 @@ int config_load(const char *path, Config *out) {
         return -1;
     }
 
-    v = cJSON_GetObjectItem(root, "history_file");
+    v = cJSON_GetObjectItemCaseSensitive(root, "history_file");
     out->history_file = v && cJSON_IsString(v) ? strdup(v->valuestring) : strdup("history.txt");
     if (!out->history_file) {
         fprintf(stderr, "OOM\n");
@@ -83,25 +83,25 @@ int config_load(const char *path, Config *out) {
         return -1;
     }
 
-    v = cJSON_GetObjectItem(root, "forward_delay_sec");
+    v = cJSON_GetObjectItemCaseSensitive(root, "forward_delay_sec");
     out->forward_delay_sec = v && cJSON_IsNumber(v) ? (int)v->valuedouble : 1;
 
-    v = cJSON_GetObjectItem(root, "history_window_hours");
+    v = cJSON_GetObjectItemCaseSensitive(root, "history_window_hours");
     if (v && cJSON_IsNumber(v)) out->history_window_hours = (int)v->valuedouble;
 
-    v = cJSON_GetObjectItem(root, "enable_sequential_forwarding");
+    v = cJSON_GetObjectItemCaseSensitive(root, "enable_sequential_forwarding");
     out->enable_sequential_forwarding = v && cJSON_IsBool(v) ? v->valueint : 0;
 
-    v = cJSON_GetObjectItem(root, "enable_ordering");
+    v = cJSON_GetObjectItemCaseSensitive(root, "enable_ordering");
     out->enable_ordering = v && cJSON_IsBool(v) ? v->valueint : 0;
 
-    v = cJSON_GetObjectItem(root, "sequence_direction");
+    v = cJSON_GetObjectItemCaseSensitive(root, "sequence_direction");
     if (v && cJSON_IsString(v) && strcmp(v->valuestring, "desc") == 0)
         out->sequence_direction = 1;
     else
         out->sequence_direction = 0;
 
-    v = cJSON_GetObjectItem(root, "source_channels");
+    v = cJSON_GetObjectItemCaseSensitive(root, "source_channels");
     if (!v || !cJSON_IsArray(v)) {
         fprintf(stderr, "Missing source_channels array\n");
         cJSON_Delete(root);
@@ -123,7 +123,7 @@ int config_load(const char *path, Config *out) {
         }
     }
 
-    v = cJSON_GetObjectItem(root, "disabled_channels");
+    v = cJSON_GetObjectItemCaseSensitive(root, "disabled_channels");
     if (v && cJSON_IsArray(v)) {
         out->num_disabled = cJSON_GetArraySize(v);
         out->disabled_channels =
