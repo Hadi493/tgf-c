@@ -21,8 +21,8 @@ No XDG/`$HOME` support exists.
 ## 2. `config.json` schema
 
 Loaded by `config_load` (`src/config.c:9-80`) with cJSON. All keys are looked up
-**case-insensitively** because cJSON’s `cJSON_GetObjectItem` is case-insensitive
-(`cJSON.c:1983-1986`); duplicate keys resolve to the first match.
+**case-sensitively** using `cJSON_GetObjectItemCaseSensitive` (`cJSON.c:1988-1991`);
+duplicate keys resolve to the first match.
 
 | Key | JSON type | Required | Default | Validation | On invalid |
 |---|---|---|---|---|---|
@@ -284,3 +284,4 @@ migration are TDLib’s concern. Deleting `tdlib_db/` forces a new login.
 | 2026-11-21 | Added optional `disabled_channels` array to schema for GUI per-source enable/disable; documented handle normalization and the core `tgf_config_load`/`save` contract. |
 | 2026-11-19 | Step 4.6: new enable_ordering key (ordering without backfill); TD-14 addressed |
 | 2026-11-30 | TD-20 addressed: §7 now requires `chmod 600` on `config.json` and `config.bak`, directs deletion of `config.bak` if present, and notes `tgf_config_save` writes with mode `0600`. |
+| 2026-12-01 | TD-16: config keys now case-sensitive via `cJSON_GetObjectItemCaseSensitive`; numeric precision note retained for `api_id` cast from `double`. |

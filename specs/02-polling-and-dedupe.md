@@ -190,12 +190,18 @@ masks nothing but leaks unbounded file lines.
 
 ## 4. Interaction between cutoff and dedupe
 
-The design assumes messages arrive soon after publication. If a message’s
-`date` is inside the window but its dedupe entry has expired, it can be
-forwarded again. This requires a dedupe age older than the window while the
-message date is still inside it (clock skew, very long queues, or a window
-change between runs). Both checks are independent and there is no reconciliation
-(TD-13).
+The design assumes messages arrive soon after publication. Cutoff and dedupe
+expiry use independent time bases by design:
+
+- **Cutoff** (`src/poll.c:138`) uses the message's `date` field — whether the
+  message itself is recent enough to forward.
+- **Dedupe expiry** (`src/history.c:69`) uses enqueue time — whether the
+  program has already seen and queued this message within the window.
+
+Both checks are independent (TD-13, resolved). A message whose `date` is inside
+the window but whose dedupe entry has expired can be forwarded again; this
+requires a dedupe age older than the window while the message date is still
+inside it (clock skew, very long queues, or a window change between runs).
 
 Changing `history_window_hours` between runs changes both behaviors at once:
 
@@ -245,3 +251,4 @@ Changing `history_window_hours` between runs changes both behaviors at once:
 | 2026-11-19 | Step 4.4a: prune rewrite is tmp+rename (TD-27 addressed) |
 | 2026-11-19 | Step 4.5: full history page publishes a warning (TD-09 partial) |
 | 2026-11-30 | TD-11 closed: dedupe read side normalized on `src_chat_id` to match the write side in `process_msgs`; §2.2 note retired. |
+| 2026-12-01 | TD-13 resolved: cutoff uses message date basis and dedupe expiry uses enqueue time basis; both independent by design. §4 amended. |

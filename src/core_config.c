@@ -64,31 +64,31 @@ static int config_from_cjson(tgf_config *out, const cJSON *root) {
     out->forward_delay_sec = 1;
     out->history_window_hours = 24;
     const cJSON *v;
-    v = cJSON_GetObjectItem(root, "api_id");
+    v = cJSON_GetObjectItemCaseSensitive(root, "api_id");
     if (!v || !cJSON_IsNumber(v)) return cfg_fail(TGF_ERR_PARSE, "Missing api_id"), 0;
     out->api_id = (int)v->valuedouble;
-    v = cJSON_GetObjectItem(root, "api_hash");
+    v = cJSON_GetObjectItemCaseSensitive(root, "api_hash");
     if (!v || !cJSON_IsString(v)) return cfg_fail(TGF_ERR_PARSE, "Missing api_hash"), 0;
     out->api_hash = strdup(v->valuestring);
-    v = cJSON_GetObjectItem(root, "dest_channel");
+    v = cJSON_GetObjectItemCaseSensitive(root, "dest_channel");
     if (!v || !cJSON_IsString(v)) return cfg_fail(TGF_ERR_PARSE, "Missing dest_channel"), 0;
     out->dest_channel = strdup(v->valuestring);
-    v = cJSON_GetObjectItem(root, "history_file");
+    v = cJSON_GetObjectItemCaseSensitive(root, "history_file");
     out->history_file = strdup(v && cJSON_IsString(v) ? v->valuestring : "history.txt");
     if (!out->api_hash || !out->dest_channel || !out->history_file)
         return cfg_fail(TGF_ERR_OOM, "OOM"), 0;
-    v = cJSON_GetObjectItem(root, "forward_delay_sec");
+    v = cJSON_GetObjectItemCaseSensitive(root, "forward_delay_sec");
     if (v && cJSON_IsNumber(v)) out->forward_delay_sec = (int)v->valuedouble;
-    v = cJSON_GetObjectItem(root, "history_window_hours");
+    v = cJSON_GetObjectItemCaseSensitive(root, "history_window_hours");
     if (v && cJSON_IsNumber(v)) out->history_window_hours = (int)v->valuedouble;
-    v = cJSON_GetObjectItem(root, "enable_sequential_forwarding");
+    v = cJSON_GetObjectItemCaseSensitive(root, "enable_sequential_forwarding");
     if (v && cJSON_IsBool(v)) out->enable_sequential_forwarding = v->valueint;
-    v = cJSON_GetObjectItem(root, "enable_ordering");
+    v = cJSON_GetObjectItemCaseSensitive(root, "enable_ordering");
     if (v && cJSON_IsBool(v)) out->enable_ordering = v->valueint;
-    v = cJSON_GetObjectItem(root, "sequence_direction");
+    v = cJSON_GetObjectItemCaseSensitive(root, "sequence_direction");
     out->sequence_direction =
         (v && cJSON_IsString(v) && strcmp(v->valuestring, "desc") == 0) ? 1 : 0;
-    v = cJSON_GetObjectItem(root, "source_channels");
+    v = cJSON_GetObjectItemCaseSensitive(root, "source_channels");
     if (!v || !cJSON_IsArray(v)) return cfg_fail(TGF_ERR_PARSE, "Missing source_channels array"), 0;
     out->num_sources = cJSON_GetArraySize(v);
     out->source_channels = calloc(out->num_sources > 0 ? out->num_sources : 1, sizeof(char *));
@@ -98,7 +98,7 @@ static int config_from_cjson(tgf_config *out, const cJSON *root) {
         out->source_channels[i] = strdup(el && cJSON_IsString(el) ? el->valuestring : "");
         if (!out->source_channels[i]) return cfg_fail(TGF_ERR_OOM, "OOM"), 0;
     }
-    v = cJSON_GetObjectItem(root, "disabled_channels");
+    v = cJSON_GetObjectItemCaseSensitive(root, "disabled_channels");
     if (v && cJSON_IsArray(v)) {
         out->num_disabled = cJSON_GetArraySize(v);
         out->disabled_channels =

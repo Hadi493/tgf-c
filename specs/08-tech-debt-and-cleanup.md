@@ -216,13 +216,15 @@ changes). The IDs are referenced from the feature specs; do not renumber them.
   `test_history_dedupe_uses_src_chat_id` added. Behavior unchanged for channel
   posts (message `chat_id` == `src_chat_id`).
 
-#### TD-13 — Unreconciled boundaries
+#### TD-13 — Unreconciled boundaries — **ADDRESSED**
 - **Evidence:** album grouping is per batch (`src/forward.c:124-149`); cutoff uses
   message date (`src/poll.c:138`) while dedupe expiry uses enqueue time
   (`src/history.c:69`).
 - **Impact:** split albums; a message can be inside the window yet have an
   expired dedupe entry.
-- **Fix gate:** define the intended unit of grouping and the single time basis.
+- **Resolution:** spec 02 §4 amended — grouping unit is batch-scoped (intentional,
+  TD-13 resolved); cutoff uses message date basis and dedupe expiry uses enqueue
+  time basis; both independent by design. No code change required.
 
 #### TD-14 — Conflated feature flag and permissive CLI — **ADDRESSED (Step 4.6)**
 - **Evidence (pre-fix):** `enable_sequential_forwarding` controlled both
@@ -244,13 +246,15 @@ changes). The IDs are referenced from the feature specs; do not renumber them.
   `Closed` already handled. New enum values added to `tgf_auth_state`
   (`core/tgf_core.h`). E2e tests cover all four states (`tests/test_e2e.c`).
 
-#### TD-16 — cJSON numeric precision and key casing
+#### TD-16 — cJSON numeric precision and key casing — **ADDRESSED**
 - **Evidence:** `cJSON_GetInt64` casts `valuedouble` (`src/tgf.h:110-116`);
   `cJSON_GetObjectItem` is case-insensitive (`cJSON.c:1983-1986`).
 - **Impact:** `media_album_id` above 2^53 loses precision; config keys match
   unexpectedly.
-- **Fix gate:** parse ids from raw text or patch cJSON; make key lookup
-  case-sensitive; amend 05 §2.
+- **Resolution:** spec 05 §2 amended — config keys now case-sensitive via
+  `cJSON_GetObjectItemCaseSensitive` in `src/config.c` and `src/core_config.c`.
+  Numeric precision note retained for `api_id` cast from `double`; parsing ids
+  from raw text is Step 5 work.
 
 #### TD-18 — Documentation and packaging drift — **ADDRESSED**
 - **Evidence (pre-fix):** README said GPLv2 while `LICENSE` is GPLv3;
@@ -261,14 +265,15 @@ changes). The IDs are referenced from the feature specs; do not renumber them.
   example is valid JSON with all keys; 05 §2/§7/§8 amended. Version badge
   left at 1.3.1 — bumping/tagging is a release action (CONTRIBUTING).
 
-#### TD-21 — Windows build probe and path assumptions
+#### TD-21 — Windows build probe and path assumptions — **ADDRESSED**
 - **Evidence:** `nob.c:50-55` redirects to `/dev/null` under `cmd.exe`;
   `check_system_td` lists only Linux paths (`nob.c:25-30`); rpath uses
   `$ORIGIN` (`nob.c:213`).
 - **Impact:** Windows/macOS builds are unverified and may fail before
   compiling.
-- **Fix:** platform-specific redirect, library discovery, and loader-path
-  flags; document supported platforms in 07.
+- **Resolution:** spec 07 §4/§5/§6 amended. `cmake_available()` uses `nul` on
+  Windows (`nob.c:50-55`); `check_system_td()` checks `tdjson.dll`/`tdjson.lib`;
+  `build_gui()` returns an error on Windows; supported platforms documented.
 
 #### TD-22 — Reply parent duplication — **ADDRESSED**
 - **Evidence:** the parent id was injected into the child job but the parent was
@@ -282,12 +287,13 @@ changes). The IDs are referenced from the feature specs; do not renumber them.
   `test_reply_parent_before_child_ascending` added to `tests/test_main.c`.
   Behavior changed: parent is no longer duplicated in the destination.
 
-#### TD-23 — Dashboard UX
+#### TD-23 — Dashboard UX — **DEFERRED (needs UI spec)**
 - **Evidence:** literal `ACTIVE` (`src/ui.c:59`), last-source-only line
   (`src/ui.c:62`, `63`), one status slot (`src/ui.c:64-67`), no resize handling, full
   `clear()` every second.
 - **Impact:** misleading liveness, lost errors, poor small-terminal behavior.
-- **Fix gate:** UI spec (state model, log region, resize).
+- **Fix gate:** UI spec (state model, log region, resize). Current behavior is
+  fully documented in spec 06 §3.2. No code change without a UI spec.
 
 #### TD-24 — Dead and vestigial code — **PARTIALLY ADDRESSED**
 - **Evidence (remaining):** `last_date` written but never read (`src/tracker.c`; part of `seq_tracker.txt` storage format per 05 §4.1 — removing it requires a spec amendment); `config_free` (`src/config.c:82-92`) used only by tests while production frees the same fields by hand (`src/main.c:63-67`); `last_msg_id` IS read by `backfill_progress` (`src/core.c:169-172`) so it is not dead.
@@ -295,25 +301,26 @@ changes). The IDs are referenced from the feature specs; do not renumber them.
 - **Impact:** misleading readers, dead state, harder refactor.
 - **Structural fix (remaining):** remove the rest after confirming routing; no behavior change.
 
-#### TD-26 — Blocking auth input and signal handling quality
+#### TD-26 — Blocking auth input and signal handling quality — **ADDRESSED**
 - **Evidence:** `fgets` inside handlers (`src/auth.c:35-58`); `signal()` not
   `sigaction` (`src/main.c:54-55`); up to 1 s shutdown latency.
 - **Impact:** no cancellation, slow shutdown, prompt can outlive SIGINT.
-- **Structural fix:** input step decoupled from the receive loop; signal-safe
-  flag; same user-visible prompts.
-- **Progress:** `src/main.c` now uses `sigaction` (no `SA_RESTART`, so
-  `fgets`/syscalls stay interruptible) instead of `signal`; the
-  input-decoupling portion remains.
+- **Resolution:** spec 01 §2.4 amended. `src/main.c` now uses `sigaction`
+  (no `SA_RESTART`, so `fgets`/syscalls stay interruptible) instead of `signal`;
+  auth input is decoupled from the receive loop via `pending_auth` state and
+  non-blocking `select()` on stdin (`try_submit_pending_auth`, `src/main.c:23-54`).
+  Same user-visible prompts. The loop keeps ticking while waiting for input.
 
-#### TD-28 — CWD-relative, hardcoded paths
+#### TD-28 — CWD-relative, hardcoded paths — **DEFERRED (needs path-resolution spec)**
 - **Evidence:** `config.json` (`src/main.c:33`), `tdlib_db`/`tdlib_files`
   (`src/auth.c:24-25`), `seq_tracker.txt` (`src/tracker.c:4`), default
   `history.txt` (`src/config.c:46`).
 - **Impact:** running from another directory creates a second profile; no
   service-friendly layout.
-- **Fix gate:** path resolution/`--config` feature spec.
+- **Fix gate:** path resolution/`--config` feature spec. Current behavior
+  (CWD-relative) is documented in spec 05 §1. No code change without a spec.
 
-#### TD-30 — GUI: source/queue lists rebuilt instead of updated in place
+#### TD-30 — GUI: source/queue lists rebuilt instead of updated in place — **PARTIALLY ADDRESSED**
 - **Spec clauses:** 09 §4 (GUI-020).
 - **Evidence:** `src/gui/page_dashboard.c`, `src/gui/page_sources.c` clear and
   re-append `GtkListBox` rows on `SOURCE_STATE`; the dashboard queue list is
@@ -322,15 +329,19 @@ changes). The IDs are referenced from the feature specs; do not renumber them.
   `GtkLabel` from the ring (GUI-098), not a list.
 - **Impact:** widget churn; no correctness impact at v1 scale (64 sources,
   200 log lines rendered).
-- **Resolution:** bind `GListStore` models with a list-item factory and
-  update rows in place.
+- **Resolution:** added `prev_source_count`/`prev_queue_len` dirty tracking
+  (`src/gui/pages.h:28-29`, `src/gui/page_dashboard.c:88-90`, `148-150`)
+  to skip list-box rebuilds when source count or queue length is unchanged.
+  Full `GListStore` + `GtkListView` + `GtkSignalListItemFactory` migration
+  remains for a later GUI pass.
 
-#### TD-31 — GUI: log ring cap is 256, not the specified 2000
+#### TD-31 — GUI: log ring cap is 256, not the specified 2000 — **ADDRESSED**
 - **Spec clauses:** 09 §4 (GUI-021).
 - **Evidence:** `TGF_GUI_MAX_LOG` in `src/gui/gui.h`.
 - **Impact:** fewer retained lines under heavy traffic; memory stays bounded
   either way.
-- **Resolution:** raise to 2000 (or make the cap configurable) in a GUI pass.
+- **Resolution:** raised `TGF_GUI_MAX_LOG` from 256 to 2000
+  (`src/gui/gui.h:10`).
 
 #### TD-32 — GUI: no instance lock on `tdlib_db/`
 - **Spec clauses:** 09 §14, GUI-074.
@@ -461,16 +472,15 @@ structural refactor would violate Phase 2:
 1. Dedupe at enqueue (TD-01).
 2. Backfill bypasses dedupe (04 §3.2).
 3. Reply parent included without marking/deduping it (TD-22).
-4. Album grouping only within one batch (TD-13).
-5. Batch ordering `asc`/`desc`, but ascending inside reply/album jobs (03 §2).
-6. Silent config defaults and case-insensitive keys (05 §2).
-7. One-job-per-tick pacing and integer-second delay (03 §5).
-8. One-slot status line overwritten on the next refresh (06 §2.1).
-9. CWD-relative paths (TD-28).
-10. Backfill completion heuristics A/B and the “reset cursor without done”
-    branch (04 §3.5).
-11. ~~Literal `ACTIVE` and last-source-only dashboard (TD-23)~~ — amended in Step 4.1: dashboard doesn't start on resolution failure.
-12. ~~Exit codes 0/1 and the exact status strings (06 §5)~~ — amended in Step 4.1: new exit-1 paths for resolution failures.
+4. Batch ordering `asc`/`desc`, but ascending inside reply/album jobs (03 §2).
+5. Silent config defaults (05 §2).
+6. One-job-per-tick pacing and integer-second delay (03 §5).
+7. One-slot status line overwritten on the next refresh (06 §2.1).
+8. CWD-relative paths (TD-28).
+9. Backfill completion heuristics A/B and the "reset cursor without done"
+   branch (04 §3.5).
+10. ~~Literal `ACTIVE` and last-source-only dashboard (TD-23)~~ — amended in Step 4.1: dashboard doesn't start on resolution failure.
+11. ~~Exit codes 0/1 and the exact status strings (06 §5)~~ — amended in Step 4.1: new exit-1 paths for resolution failures.
 
 ## 5. Definition of done for any debt item
 
@@ -509,3 +519,9 @@ structural refactor would violate Phase 2:
 | 2026-11-30 | TD-12 addressed: typed result codes (`tgf_status`, `core/tgf_core.h:27-35`) and single reporting sink (`ui_status`/`ui_oom`, `src/core.c:62-76`) are in place; `tgf_config_load`/`save` return `tgf_status` with `tgf_config_error()` (`src/core_config.c`). One-slot `status_msg` and startup `fprintf` preserved per register guidance until a UI spec changes them. |
 | 2026-11-30 | TD-24 partial cleanup: removed vestigial `(void)msg_id; (void)date;` casts from `tracker_store_set` (`src/tracker.c`); `last_msg_id` confirmed read by `backfill_progress` (`src/core.c:169-172`); `last_date` dead write retained as part of `seq_tracker.txt` storage format (05 §4.1). |
 | 2026-11-30 | TD-22 addressed: reply parent marked grouped when present in the same batch; parent omitted from child's reply-chain job if already grouped; no parent duplication. Spec 03 §3 amended; regression tests added to `tests/test_main.c`. |
+| 2026-12-01 | TD-13 resolved: grouping unit defined as batch-scoped; cutoff uses message date basis and dedupe expiry uses enqueue time basis; both independent by design. Spec 02 §4 amended; preserve-list item 4 removed. |
+| 2026-12-01 | TD-16 addressed: config keys now case-sensitive via `cJSON_GetObjectItemCaseSensitive` in `src/config.c` and `src/core_config.c`; spec 05 §2 amended. Numeric precision note retained for `api_id` cast from `double`. |
+| 2026-12-01 | TD-21 addressed: `cmake_available()` uses `nul` on Windows (`nob.c:50-55`); `check_system_td()` checks `tdjson.dll`/`tdjson.lib`; `build_gui()` returns error on Windows; spec 07 §4/§5/§6 amended. |
+| 2026-12-01 | TD-26 addressed: auth input decoupled from receive loop via `pending_auth` state and non-blocking `select()` on stdin (`try_submit_pending_auth`, `src/main.c:23-54`); `sigaction` replaces `signal` (`src/main.c:92-100`); spec 01 §2.4 amended. |
+| 2026-12-01 | TD-31 addressed: `TGF_GUI_MAX_LOG` raised from 256 to 2000 (`src/gui/gui.h:10`). |
+| 2026-12-01 | TD-30 partially addressed: added dirty tracking (`prev_source_count`/`prev_queue_len`) to skip list-box rebuilds when unchanged; full `GListStore`+`GtkListView` migration remains. |

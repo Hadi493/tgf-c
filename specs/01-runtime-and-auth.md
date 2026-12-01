@@ -82,8 +82,12 @@ recoverable by this CLI). Auth submission errors for `auth_phone`/`auth_code`/
 
 ### 2.4 Prompt behavior
 
-- Prompts are blocking `fgets` calls on stdin (`src/auth.c:35-58`) inside the receive
-  handler; the loop does not tick until input arrives.
+- Prompts use non-blocking `select()` on stdin with a 0 timeout (`src/main.c:23-54`).
+  When an auth state event arrives, the prompt label is printed immediately and
+  `pending_auth` is set; the loop continues ticking. On each iteration,
+  `try_submit_pending_auth()` checks stdin with `select()` — if data is
+  available, `fgets` reads it (non-blocking) and the value is submitted. If no
+  data is available, the loop proceeds without waiting.
 - Input is truncated to 31 chars (phone/code) or 127 chars (password) and
   trailing `\r`/`\n` stripped.
 - Phone/code/password values are JSON-escaped by a local helper for `"` and

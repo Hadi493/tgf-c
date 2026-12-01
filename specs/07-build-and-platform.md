@@ -55,14 +55,19 @@ cJSON.c -O3 -o tgf src/tracker.c src/history.c src/forward.c src/config.c src/ma
    executes `tgf-gui`; `clean` removes build artifacts including `tgf-gui`.
    `test`/`e2e`/`sanitize`/`asan`/`tsan`/`libtgf`/`gui`/`run-gui` are POSIX-only.
 
-## 4. TDLib discovery and build (Unix)
+## 4. TDLib discovery and build
 
 `check_system_td` looks for exactly (`nob.c:25-30`):
 
 ```
+Unix:
 /usr/lib/libtdjson.so
 /usr/local/lib/libtdjson.so
 /usr/lib/x86_64-linux-gnu/libtdjson.so
+
+Windows (in CWD):
+tdjson.dll
+tdjson.lib
 ```
 
 If one exists → link `-ltdjson` only.
@@ -80,6 +85,8 @@ Otherwise:
    - `cmake -B lib/td/build -S lib/td -DCMAKE_BUILD_TYPE=Release`;
    - `cmake --build lib/td/build --target tdjson -- -j1` (single job,
      deliberately low parallelism).
+   - `cmake_available()` redirects compiler output to `nul` on Windows,
+     `/dev/null` on POSIX (`nob.c:50-55`).
 4. Compile/link flags:
 
 ```
@@ -99,9 +106,11 @@ location; moving `tgf` without `lib/td/build` breaks it.
 - If `tdjson.dll` or `tdjson.lib` exists in the working directory, link
   `-ltdjson`; otherwise perform the same ensure/build sequence and add
   `-I/-L` paths (`nob.c:188-202`).
-- `cmake_available` redirects output to `/dev/null` (`nob.c:50-55`), a POSIX
-  path, which is suspicious under `cmd.exe`. The Windows path is not verified
-  in this project (TD-21; platform claims are tracked in TD-18).
+- `cmake_available()` redirects output to `nul` on Windows
+  (`nob.c:50-55`).
+- `build_gui()` (`./nob gui`) is POSIX-only; returns an error on Windows.
+- `test`, `e2e`, `sanitize`, `asan`, `tsan`, `libtgf`, `gui`, `run-gui`
+  targets are POSIX-only.
 
 ## 6. Platform support matrix
 
@@ -110,7 +119,7 @@ location; moving `tgf` without `lib/td/build` breaks it.
 | Linux x86_64 | primary, verified in this tree | system lib detection, rpath build, ncurses |
 | Linux other arch | expected to work | system-lib path list is x86_64-biased |
 | macOS | unverified | no system-lib path (`/opt/homebrew`), `$ORIGIN` rpath is a GNU-ld convention, ncurses from SDK |
-| Windows | code path exists, unverified | GUI disabled, `/dev/null` redirection, `tdjson.dll` placement |
+| Windows | code path exists, unverified | CLI only (GUI disabled), `nul` redirection, `tdjson.dll`/`tdjson.lib` placement |
 
 ## 7. Runtime dependencies of `./tgf`
 
@@ -227,3 +236,4 @@ built from the pinned submodule when no system lib is present (slow, `-j1`).
 | 2026-11-17 | Step 2: split sources into `src/`; updated build/lint/test commands |
 | 2026-11-19 | Documented `sanitize` target and CI workflow; fixed the narrow lint command (added `-I.`); test suite now links `src/resolve.c` (42 tests / 175 checks); recorded the current cppcheck baseline including src style findings; refreshed nob.c citations |
 | 2026-11-21 | Added `gui` and `run-gui` targets to `./nob` specification using `pkg-config` for `gtk4` and `libadwaita-1` |
+| 2026-12-01 | TD-21 addressed: `cmake_available()` uses `nul` on Windows (`nob.c:50-55`); `check_system_td()` checks `tdjson.dll`/`tdjson.lib`; `build_gui()` returns error on Windows; spec 07 §4/§5/§6 amended. |

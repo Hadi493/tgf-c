@@ -25,6 +25,8 @@ typedef struct {
     gpointer on_open_data;
     int filter;
     int paused;
+    int prev_source_count;
+    int prev_queue_len;
 } GuiDashboard;
 
 void gui_page_dashboard_init(GuiDashboard *p, GuiBridge *b);

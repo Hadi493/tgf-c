@@ -7,7 +7,7 @@
 #include "tgf.h"
 #include "tgf_core.h"
 
-#define TGF_GUI_MAX_LOG 256
+#define TGF_GUI_MAX_LOG 2000
 #define TGF_GUI_MAX_QUEUE 5
 
 #define TGF_LOG_ALL 0

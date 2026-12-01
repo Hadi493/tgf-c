@@ -3,6 +3,7 @@
 #include <signal.h>
 #include <stdio.h>
 #include <string.h>
+#include <sys/select.h>
 #include <unistd.h>
 #include "tgf.h"
 #include "tgf_core.h"
@@ -10,15 +11,46 @@
 static tgf_ctx *g_ctx = NULL;
 static volatile sig_atomic_t g_stop = 0;
 static int g_exit = 0;
+static int pending_auth = -1; /* -1 = none, 0 = phone, 1 = code, 2 = password */
+static char pending_auth_buf[128];
 static void sig_handler(int sig) {
     (void)sig;
     g_stop = 1;
 }
 
-static void ask(const char *label, char *buf, size_t n) {
+/* Try to read pending auth input without blocking. Returns 1 if input was
+ * read and submitted, 0 if no input is available yet. */
+static int try_submit_pending_auth(tgf_ctx *ctx) {
+    if (pending_auth < 0) return 0;
+    fd_set rfds;
+    struct timeval tv;
+    FD_ZERO(&rfds);
+    FD_SET(STDIN_FILENO, &rfds);
+    tv.tv_sec = 0;
+    tv.tv_usec = 0;
+    if (select(STDIN_FILENO + 1, &rfds, NULL, NULL, &tv) <= 0 ||
+        !FD_ISSET(STDIN_FILENO, &rfds))
+        return 0;
+    const char *label;
+    switch (pending_auth) {
+    case 0: label = "Phone (+xxx): "; break;
+    case 1: label = "Code: "; break;
+    case 2: label = "2FA password: "; break;
+    default: label = ""; break;
+    }
     printf("%s", label);
     fflush(stdout);
-    if (fgets(buf, n, stdin)) buf[strcspn(buf, "\r\n")] = 0;
+    if (fgets(pending_auth_buf, sizeof(pending_auth_buf), stdin)) {
+        pending_auth_buf[strcspn(pending_auth_buf, "\r\n")] = 0;
+        switch (pending_auth) {
+        case 0: tgf_submit_phone(ctx, pending_auth_buf); break;
+        case 1: tgf_submit_code(ctx, pending_auth_buf); break;
+        case 2: tgf_submit_password(ctx, pending_auth_buf); break;
+        }
+        memset(pending_auth_buf, 0, sizeof(pending_auth_buf));
+    }
+    pending_auth = -1;
+    return 1;
 }
 
 int main(int argc, char *argv[]) {
@@ -71,26 +103,24 @@ int main(int argc, char *argv[]) {
     char last_log[256] = "";
     tgf_event ev;
     while (!g_stop) {
+        try_submit_pending_auth(ctx);
         bool got = false;
         while (tgf_next_event(ctx, &ev)) {
             got = true;
             switch (ev.kind) {
             case TGF_EV_AUTH_STATE:
                 if (ev.auth == TGF_AUTH_PHONE) {
-                    char b[32];
-                    ask("Phone (+xxx): ", b, sizeof b);
-                    tgf_submit_phone(ctx, b);
-                    memset(b, 0, sizeof b);
+                    printf("Phone (+xxx): ");
+                    fflush(stdout);
+                    pending_auth = 0;
                 } else if (ev.auth == TGF_AUTH_CODE) {
-                    char b[32];
-                    ask("Code: ", b, sizeof b);
-                    tgf_submit_code(ctx, b);
-                    memset(b, 0, sizeof b);
+                    printf("Code: ");
+                    fflush(stdout);
+                    pending_auth = 1;
                 } else if (ev.auth == TGF_AUTH_PASSWORD) {
-                    char b[128];
-                    ask("2FA password: ", b, sizeof b);
-                    tgf_submit_password(ctx, b);
-                    memset(b, 0, sizeof b);
+                    printf("2FA password: ");
+                    fflush(stdout);
+                    pending_auth = 2;
                 } else if (ev.auth == TGF_AUTH_READY) {
                     printf("\nAuthorized!\n");
                 }
