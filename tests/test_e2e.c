@@ -93,8 +93,8 @@ static void reset_state(void) {
     if (rt.cfg.source_channels) { for (int i = 0; i < rt.cfg.num_sources; i++) free(rt.cfg.source_channels[i]); free(rt.cfg.source_channels); }
     free(rt.cfg.api_hash); free(rt.cfg.dest_channel); free(rt.cfg.history_file);
     memset(&rt.cfg, 0, sizeof(rt.cfg));
-    rt.authorized = rt.dest_resolved = rt.source_count = rt.resolve_index = rt.resolve_active = 0;
-    rt.src_name = "unknown"; rt.status_msg[0] = 0;
+    rt.authorized = rt.dest_resolved = rt.source_count = rt.resolve_index = rt.resolve_active = rt.fatal = 0;
+    rt.src_name = "unknown"; rt.status_msg[0] = 0; rt.fatal_msg[0] = 0;
     fake_reset();
     remove("history.txt"); remove("seq_tracker.txt"); remove("seq_pending.txt");
     remove("fwd_queue.txt"); remove("fwd_queue.txt.tmp"); remove("config.json");
