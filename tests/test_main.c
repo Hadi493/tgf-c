@@ -460,6 +460,20 @@ static void test_history_normal_empty_noop(void) {
     CHECK_LL(rt.tracker.count, 0);
 }
 
+static void test_history_dedupe_uses_src_chat_id(void) {
+    /* TD-11 closed: dedupe read side uses src_chat_id, matching the write side
+     * in process_msgs (src/forward.c:207). */
+    history_store_add(&rt.history, &rt.cfg, -100, 30);
+    cJSON *arr = cJSON_CreateArray();
+    cJSON_AddItemToArray(arr, msg_obj(30, time(NULL), 0, 0, -999));
+    cJSON *root = root_with(arr);
+    history_response(&rt, NULL, root, -100);
+    cJSON_Delete(root);
+    CHECK_LL(rt.fwd_queue_count, 0);
+    CHECK(!history_store_has(&rt.history, &rt.cfg, -999, 30));
+    CHECK(history_store_has(&rt.history, &rt.cfg, -100, 30));
+}
+
 static void test_history_sequential_new_status(void) {
     rt.cfg.enable_sequential_forwarding = 1;
     tracker_store_set_backfill_done(&rt.tracker, -100, 1);
@@ -1348,6 +1362,7 @@ int main(void) {
     run_test("history_normal_filters", test_history_normal_filters);
     run_test("history_normal_wire_order", test_history_normal_wire_order);
     run_test("history_normal_empty_noop", test_history_normal_empty_noop);
+    run_test("history_dedupe_uses_src_chat_id", test_history_dedupe_uses_src_chat_id);
     run_test("history_sequential_new_status", test_history_sequential_new_status);
     run_test("backfill_collect_and_page", test_backfill_collect_and_page);
     run_test("backfill_echo_skip", test_backfill_echo_skip);

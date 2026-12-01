@@ -184,10 +184,9 @@ void history_response(Runtime *rt, void *client, cJSON *root, long long src_chat
     for (const cJSON *m = msgs->child; m && i < total; m = m->next, i++) {
         long long msg_id = cJSON_GetInt64(m, "id");
         long long album_id = cJSON_GetInt64(m, "media_album_id");
-        long long chat_id = cJSON_GetInt64(m, "chat_id");
         long long msg_date = cJSON_GetInt64(m, "date");
         if (msg_id == 0) continue;
-        if (history_store_has(&rt->history, &rt->cfg, chat_id, msg_id)) {
+        if (history_store_has(&rt->history, &rt->cfg, src_chat_id, msg_id)) {
             duplicates++;
             continue;
         }

@@ -86,7 +86,8 @@ typedef enum {
 } tgf_event_kind;
 
 typedef enum { TGF_AUTH_PARAMS, TGF_AUTH_PHONE, TGF_AUTH_CODE, TGF_AUTH_PASSWORD,
-               TGF_AUTH_READY, TGF_AUTH_CLOSING, TGF_AUTH_LOGGING_OUT } tgf_auth_state;
+               TGF_AUTH_READY, TGF_AUTH_CLOSING, TGF_AUTH_LOGGING_OUT,
+               TGF_AUTH_QR_CODE, TGF_AUTH_REGISTRATION, TGF_AUTH_OTHER_DEVICE_CONFIRMATION } tgf_auth_state;
 typedef enum { TGF_CONN_CONNECTING, TGF_CONN_READY, TGF_CONN_LOST } tgf_conn_state;
 typedef enum { TGF_SRC_LIVE, TGF_SRC_SCANNING, TGF_SRC_NO_ACCESS, TGF_SRC_DISABLED } tgf_source_state;
 typedef enum { TGF_SKIP_DUPLICATE, TGF_SKIP_WINDOW } tgf_skip_reason;

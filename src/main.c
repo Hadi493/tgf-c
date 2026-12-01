@@ -51,8 +51,15 @@ int main(int argc, char *argv[]) {
         return 1;
     }
     g_ctx = ctx;
-    signal(SIGINT, sig_handler);
-    signal(SIGTERM, sig_handler);
+    {
+        struct sigaction sa;
+        memset(&sa, 0, sizeof(sa));
+        sa.sa_handler = sig_handler;
+        sigemptyset(&sa.sa_mask);
+        sa.sa_flags = 0; /* no SA_RESTART: keep fgets/syscalls interruptible */
+        sigaction(SIGINT, &sa, NULL);
+        sigaction(SIGTERM, &sa, NULL);
+    }
     if (tgf_start(ctx) != TGF_OK) {
         tgf_destroy(ctx);
         free(dest);

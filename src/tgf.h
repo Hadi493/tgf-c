@@ -196,6 +196,7 @@ void transport_destroy(void *client);
 
 void auth_handle(Runtime *rt, void *client, const char *json);
 void auth_submit(Runtime *rt, void *client, int kind, const char *value);
+void auth_reprompt(Runtime *rt, tgf_auth_state st);
 void resolve_next(Runtime *rt, void *client);
 void resolve_destination(Runtime *rt, void *client);
 void resolve_source_failed(Runtime *rt, void *client, int idx, int code);

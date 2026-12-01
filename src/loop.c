@@ -46,6 +46,30 @@ static int request_id_from_extra(const char *extra, RequestId *id) {
         id->msg_id = 0;
         return 1;
     }
+    if (!strcmp(extra, "auth_params")) {
+        id->kind = REQ_AUTH_PARAMS;
+        id->chat_id = 0;
+        id->msg_id = 0;
+        return 1;
+    }
+    if (!strcmp(extra, "auth_phone")) {
+        id->kind = REQ_AUTH_PHONE;
+        id->chat_id = 0;
+        id->msg_id = 0;
+        return 1;
+    }
+    if (!strcmp(extra, "auth_code")) {
+        id->kind = REQ_AUTH_CODE;
+        id->chat_id = 0;
+        id->msg_id = 0;
+        return 1;
+    }
+    if (!strcmp(extra, "auth_pw")) {
+        id->kind = REQ_AUTH_PW;
+        id->chat_id = 0;
+        id->msg_id = 0;
+        return 1;
+    }
     return 0;
 }
 
@@ -95,6 +119,15 @@ static void on_error(Runtime *r, void *client, cJSON *root) {
             r->fatal = 1;
             return;
         }
+        if (id.kind == REQ_AUTH_PARAMS) {
+            snprintf(r->fatal_msg, sizeof(r->fatal_msg),
+                     "ERROR: Failed to set TDLib parameters: %s", msg ? msg : "?");
+            r->fatal = 1;
+            return;
+        }
+        if (id.kind == REQ_AUTH_PHONE) { auth_reprompt(r, TGF_AUTH_PHONE); return; }
+        if (id.kind == REQ_AUTH_CODE)  { auth_reprompt(r, TGF_AUTH_CODE);  return; }
+        if (id.kind == REQ_AUTH_PW)    { auth_reprompt(r, TGF_AUTH_PW);    return; }
         if (id.kind == REQ_RESOLVE_SOURCE) resolve_source_failed(r, client, (int)id.chat_id, code);
         if (id.kind == REQ_FORWARD_ONE || id.kind == REQ_FORWARD_BATCH)
             forward_error_handle(r, id, code, msg);

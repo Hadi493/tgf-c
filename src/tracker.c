@@ -33,8 +33,6 @@ void tracker_store_save(const TrackerStore *ts) {
 }
 
 void tracker_store_set(TrackerStore *ts, long long chat_id, long long msg_id, long long date) {
-    (void)msg_id;
-    (void)date;
     for (int i = 0; i < ts->count; i++) {
         if (ts->entries[i].chat_id == chat_id) {
             if (msg_id > ts->entries[i].last_msg_id) ts->entries[i].last_msg_id = msg_id;
