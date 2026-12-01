@@ -285,8 +285,8 @@ static void test_reply_chain_and_parent_duplicate(void) {
 }
 
 static void test_reply_parent_before_child_ascending(void) {
-    /* TD-22: parent (older, date 100) processed first in ascending order;
-     * child (newer, date 200) omits already-grouped parent from its job. */
+    /* TD-22: ascending sort puts parent first; parent's processing includes
+     * child as its reply child → 1 job, no duplication either way. */
     rt.cfg.enable_sequential_forwarding = 1;
     rt.cfg.sequence_direction = 0;
     PendingMsg msgs[2] = {
@@ -294,11 +294,10 @@ static void test_reply_parent_before_child_ascending(void) {
         make_msg(3, 0, 0, 100),
     };
     process_msgs(&rt, -100123, msgs, 2);
-    CHECK_LL(rt.fwd_queue_count, 2);
-    CHECK_LL(rt.fwd_queue[0].count, 1);
+    CHECK_LL(rt.fwd_queue_count, 1);
+    CHECK_LL(rt.fwd_queue[0].count, 2);
     CHECK_LL(rt.fwd_queue[0].ids[0], 3);
-    CHECK_LL(rt.fwd_queue[1].count, 1);
-    CHECK_LL(rt.fwd_queue[1].ids[0], 10);
+    CHECK_LL(rt.fwd_queue[0].ids[1], 10);
     CHECK(history_store_has(&rt.history, &rt.cfg, -100123, 3));
     CHECK(history_store_has(&rt.history, &rt.cfg, -100123, 10));
     CHECK_LL(rt.history.count, 2);
