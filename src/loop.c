@@ -127,7 +127,7 @@ static void on_error(Runtime *r, void *client, cJSON *root) {
         }
         if (id.kind == REQ_AUTH_PHONE) { auth_reprompt(r, TGF_AUTH_PHONE); return; }
         if (id.kind == REQ_AUTH_CODE)  { auth_reprompt(r, TGF_AUTH_CODE);  return; }
-        if (id.kind == REQ_AUTH_PW)    { auth_reprompt(r, TGF_AUTH_PW);    return; }
+        if (id.kind == REQ_AUTH_PW)    { auth_reprompt(r, TGF_AUTH_PASSWORD); return; }
         if (id.kind == REQ_RESOLVE_SOURCE) resolve_source_failed(r, client, (int)id.chat_id, code);
         if (id.kind == REQ_FORWARD_ONE || id.kind == REQ_FORWARD_BATCH)
             forward_error_handle(r, id, code, msg);
