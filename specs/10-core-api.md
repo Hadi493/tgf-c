@@ -313,8 +313,21 @@ event: implement behind the API; report where the current design makes each hard
 **Per-source enable/disable** (09 §12 item 3): decided as
 `disabled_channels: []` (05 §2). Disabled entries stay in `source_channels`, are skipped
 during resolution and polling, and are addressed by handle when the frontend has no chat id.
-**Instance lock** on `tdlib_db/` (D12): none exists app-level; propose one. These are product
-decisions; do not guess.
+**Instance lock** on `tdlib_db/` (D12): none exists app-level; TDLib locks
+`db.sqlite` internally and a second client on the same dir fails/corrupts
+ungracefully. Defined here (Phase 5, §9/E):
+
+- Lockfile: `tdlib_db/tgf.lock` (CWD-relative, alongside `tdlib_db/`), one line
+  containing the decimal PID of the owning process.
+- Acquisition (before `tgf_start` spawns the core thread / before `setTdlibParameters`
+  touches `tdlib_db/`):
+  - Lockfile absent → create it, write our PID, continue.
+  - Lockfile present → read PID; if `kill(pid, 0)` reports the process alive,
+    print `ERROR: instance lock held by PID <n> on tdlib_db/` to stderr, exit 1;
+    if the process is dead (stale lock), overwrite with our PID and continue.
+- Release: on `tgf_stop`/`tgf_destroy` or process exit, remove `tdlib_db/tgf.lock`.
+- Applies to both CLI (`./tgf`) and GUI (`tgf-gui`) frontends against the same
+  `tdlib_db/` (GUI-074).
 
 ---
 
@@ -397,7 +410,8 @@ Deviations / open (Phase 5 decision gate):
 - Single context per process (`s_ctx` shortcut) — fine for CLI + GUI single instance.
 - Per-source enable/disable persists through `disabled_channels` (05 §2); loaded-disabled
   sources are addressed by handle because they have no chat id.
-- Instance lock on `tdlib_db/` NOT implemented (still the open GUI-074 item).
+- Instance lock on `tdlib_db/` implemented (§8): PID/lockfile at `tdlib_db/tgf.lock`,
+  stale-lock detection via `kill(pid, 0)`, clear error message on contention.
 - `apply_config` re-resolves; full hot-reload semantics are Phase 5.
 
 | Date | Change |
@@ -405,3 +419,4 @@ Deviations / open (Phase 5 decision gate):
 | 2026-11-20 | Phase 0 draft created: as-built audit (§3), prompt/spec discrepancy report (§2, D1–D14), proposed API/threading/migration (§5–8), open decisions (§9), risks (§10), acceptance (§11). No code changed. |
 | 2026-11-21 | Core-API repair: `tgf_config_load` now validates the 05 §2 schema and reports `tgf_config_error()`; `disabled_channels` added; `tgf_apply_config` reallocates `source_chat_ids` and re-resolves the destination (heap overflow fixed); add/remove source are memory-safe and re-resolve only the new slot; `tgf_destroy` frees tracker pending buffers and clears the context shortcut; fatal paths no longer `exit()`/`printf()` inside the core (destination/source resolution failures become `TGF_EV_ERROR` + a clean stop); `SOURCE_STATE`, `CONNECTION_STATE` and aggregate `SKIPPED` events are emitted. |
 | 2026-11-21 | Added handle-addressed `remove_source_by_handle` / `set_source_enabled_by_handle` / `rescan_source_by_handle` because a source disabled at startup never resolves and therefore has no chat id. `disabled_channels` confirmed as the per-source enable format. |
+| 2026-12-01 | TD-32 / GUI-074: instance lock on `tdlib_db/` defined (§8): `tdlib_db/tgf.lock` PID/lockfile, stale-lock detection via `kill(pid, 0)`, clear error message on contention, release on `tgf_stop`/`tgf_destroy`. Marked as implemented in deviations list. |

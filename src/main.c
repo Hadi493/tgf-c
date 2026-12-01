@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <sys/select.h>
+#include <sys/stat.h>
 #include <unistd.h>
 #include "tgf.h"
 #include "tgf_core.h"
@@ -53,6 +54,36 @@ static int try_submit_pending_auth(tgf_ctx *ctx) {
     return 1;
 }
 
+/* Instance lock on tdlib_db/ (spec 10 §8, GUI-074, TD-32).
+ * tdlib_db/tgf.lock holds the owning PID; stale locks (dead PID) are reused.
+ * Acquired before tgf_start (before setTdlibParameters touches tdlib_db/),
+ * released on shutdown. */
+static int acquire_instance_lock(void) {
+    mkdir("tdlib_db", 0700);
+    const char *path = "tdlib_db/tgf.lock";
+    FILE *f = fopen(path, "r");
+    if (f) {
+        long pid = 0;
+        if (fscanf(f, "%ld", &pid) == 1 && pid > 0) {
+            if (kill((pid_t)pid, 0) == 0) {
+                fprintf(stderr, "ERROR: instance lock held by PID %ld on tdlib_db/\n", pid);
+                fclose(f);
+                return 1;
+            }
+        }
+        fclose(f);
+    }
+    f = fopen(path, "w");
+    if (!f) return 1;
+    fprintf(f, "%d\n", (int)getpid());
+    fclose(f);
+    return 0;
+}
+
+static void release_instance_lock(void) {
+    remove("tdlib_db/tgf.lock");
+}
+
 int main(int argc, char *argv[]) {
     if (argc > 2 || (argc == 2 && strcmp(argv[1], "-d") != 0)) {
         fprintf(stderr, "Usage: %s [-d]\n", argv[0]);
@@ -83,6 +114,11 @@ int main(int argc, char *argv[]) {
         return 1;
     }
     g_ctx = ctx;
+    if (acquire_instance_lock() != 0) {
+        tgf_destroy(ctx);
+        free(dest);
+        return 1;
+    }
     {
         struct sigaction sa;
         memset(&sa, 0, sizeof(sa));
@@ -93,6 +129,7 @@ int main(int argc, char *argv[]) {
         sigaction(SIGTERM, &sa, NULL);
     }
     if (tgf_start(ctx) != TGF_OK) {
+        release_instance_lock();
         tgf_destroy(ctx);
         free(dest);
         return 1;
@@ -160,6 +197,7 @@ int main(int argc, char *argv[]) {
     if (!debug && dash_begun) ui_dashboard_end();
     if (fatal_msg[0] && (debug || strcmp(fatal_msg, last_log) != 0))
         fprintf(stderr, "%s\n", fatal_msg);
+    release_instance_lock();
     tgf_stop(ctx);
     tgf_destroy(ctx);
     free(dest);

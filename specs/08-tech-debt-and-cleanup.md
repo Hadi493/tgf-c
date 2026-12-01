@@ -343,12 +343,15 @@ changes). The IDs are referenced from the feature specs; do not renumber them.
 - **Resolution:** raised `TGF_GUI_MAX_LOG` from 256 to 2000
   (`src/gui/gui.h:10`).
 
-#### TD-32 — GUI: no instance lock on `tdlib_db/`
+#### TD-32 — GUI: no instance lock on `tdlib_db/` — **ADDRESSED**
 - **Spec clauses:** 09 §14, GUI-074.
 - **Evidence:** no lockfile/PID check; a second GUI (or GUI + CLI) against the
   same `tdlib_db/` is only stopped by TDLib's own DB lock.
 - **Impact:** two frontends can fight over one session; not silent data loss.
-- **Resolution:** PID/lockfile in spec 10 Phase 5, then surface the message.
+- **Resolution:** spec 10 §8 amended with PID/lockfile mechanism
+  (`tdlib_db/tgf.lock`, stale-lock detection via `kill(pid, 0)`, clear error
+  message on contention). `src/main.c` acquires the lock before `tgf_start`
+  and releases it on shutdown (`acquire_instance_lock`/`release_instance_lock`).
 
 #### TD-33 — GUI: `AdwEntryRow` not usable for text input on this libadwaita
 - **Spec clauses:** 09 §2, §5.3 (GUI-120..124).
@@ -525,3 +528,4 @@ structural refactor would violate Phase 2:
 | 2026-12-01 | TD-26 addressed: auth input decoupled from receive loop via `pending_auth` state and non-blocking `select()` on stdin (`try_submit_pending_auth`, `src/main.c:23-54`); `sigaction` replaces `signal` (`src/main.c:92-100`); spec 01 §2.4 amended. |
 | 2026-12-01 | TD-31 addressed: `TGF_GUI_MAX_LOG` raised from 256 to 2000 (`src/gui/gui.h:10`). |
 | 2026-12-01 | TD-30 partially addressed: added dirty tracking (`prev_source_count`/`prev_queue_len`) to skip list-box rebuilds when unchanged; full `GListStore`+`GtkListView` migration remains. |
+| 2026-12-01 | TD-32 addressed: instance lock on `tdlib_db/` implemented — `tdlib_db/tgf.lock` PID/lockfile acquired before `tgf_start`, released on shutdown; stale locks detected via `kill(pid, 0)`; clear error message on contention. Spec 10 §8 amended; `src/main.c` implements `acquire_instance_lock`/`release_instance_lock`. |
