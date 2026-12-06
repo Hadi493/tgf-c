@@ -1,4 +1,5 @@
 #include "pages.h"
+#include "paths.h"
 
 #include <gtk/gtk.h>
 #include <adwaita.h>
@@ -187,7 +188,12 @@ void gui_page_signin_init(GuiSignin *p, GuiBridge *b) {
     GtkWidget *session_title = gtk_label_new("Session active");
     gtk_widget_add_css_class(session_title, "window-title");
     gtk_label_set_xalign(GTK_LABEL(session_title), 0);
-    GtkWidget *db = gtk_label_new("tdlib_db/");
+    char db_path[TGF_PATH_MAX];
+    if (paths_state_file("tdlib_db", db_path, sizeof db_path) != 0)
+        snprintf(db_path, sizeof db_path, "tdlib_db");
+    GtkWidget *db = gtk_label_new(db_path);
+    gtk_label_set_ellipsize(GTK_LABEL(db), PANGO_ELLIPSIZE_MIDDLE);
+    gtk_widget_set_tooltip_text(db, db_path);
     gtk_widget_add_css_class(db, "mono");
     gtk_label_set_xalign(GTK_LABEL(db), 0);
     GtkWidget *note = gtk_label_new("Session saved on this machine");

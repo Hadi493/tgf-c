@@ -1,4 +1,5 @@
 #include "tgf.h"
+#include "paths.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -70,10 +71,19 @@ void auth_handle(Runtime *rt, void *client, const char *json) {
     if (!strstr(json, "\"@type\":\"updateAuthorizationState\"")) return;
 
     if (strstr(json, "authorizationStateWaitTdlibParameters")) {
-        char buf[1024];
+        char db[TGF_PATH_MAX], files[TGF_PATH_MAX];
+        if (paths_state_file("tdlib_db", db, sizeof db) != 0 ||
+            paths_state_file("tdlib_files", files, sizeof files) != 0) {
+            snprintf(rt->fatal_msg, sizeof(rt->fatal_msg), "Cannot resolve state directory");
+            rt->fatal = 1;
+            return;
+        }
+        char db_json[TGF_PATH_MAX + 128], files_json[TGF_PATH_MAX + 128];
+        json_escape_build(db_json, sizeof(db_json), "database_directory", db);
+        json_escape_build(files_json, sizeof(files_json), "files_directory", files);
+        char buf[2 * TGF_PATH_MAX + 512];
         snprintf(buf, sizeof(buf),
-                 "\"database_directory\":\"tdlib_db\","
-                 "\"files_directory\":\"tdlib_files\","
+                 "%s,%s,"
                  "\"use_message_database\":true,"
                  "\"use_secret_chats\":false,"
                  "\"api_id\":%d,"
@@ -81,7 +91,7 @@ void auth_handle(Runtime *rt, void *client, const char *json) {
                  "\"system_language_code\":\"en\","
                  "\"device_model\":\"Desktop\","
                  "\"application_version\":\"1.0\"",
-                 rt->cfg.api_id, rt->cfg.api_hash ? rt->cfg.api_hash : "");
+                 db_json, files_json, rt->cfg.api_id, rt->cfg.api_hash ? rt->cfg.api_hash : "");
         transport_send(rt, client, "setTdlibParameters", buf, (RequestId){REQ_AUTH_PARAMS, 0, 0});
         memset(buf, 0, sizeof(buf));
         emit_auth(rt, TGF_AUTH_PARAMS);

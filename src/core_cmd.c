@@ -4,8 +4,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-/* ---- commands ---------------------------------------------------------- */
-
 static tgf_status cmd_push(tgf_ctx *c, int kind, const char *s, int64_t id, int enabled) {
     mtx_lock(&c->cmd_mtx);
     if (c->cmd_tail - c->cmd_head == c->cmd_cap) {
@@ -254,8 +252,6 @@ void drain_cmds(tgf_ctx *c, void *client) {
         }
     }
 }
-
-/* ---- command entry points --------------------------------------------- */
 
 tgf_status tgf_submit_phone(tgf_ctx *c, const char *p) {
     return c && p ? cmd_push(c, CMD_PHONE, p, 0, 0) : TGF_ERR_INVALID;

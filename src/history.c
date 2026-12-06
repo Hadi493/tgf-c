@@ -1,4 +1,11 @@
 #include "tgf.h"
+#include "paths.h"
+
+static int history_path(const Config *cfg, char *out, size_t n) {
+    if (cfg->history_file && cfg->history_file[0])
+        return paths_state_file(cfg->history_file, out, n);
+    return paths_state_file("history.txt", out, n);
+}
 
 static unsigned int history_hash(const char *key) {
     unsigned int h = 2166136261u;
@@ -34,7 +41,9 @@ static void history_rehash(HistoryStore *hs, int new_size) {
 }
 
 void history_store_load(HistoryStore *hs, const Config *cfg) {
-    FILE *f = fopen(cfg->history_file, "r");
+    char path[TGF_PATH_MAX];
+    if (history_path(cfg, path, sizeof path) != 0) return;
+    FILE *f = fopen(path, "r");
     if (!f) return;
     if (!hs->set) {
         hs->set = calloc(16384, sizeof(char *));
@@ -126,7 +135,9 @@ void history_store_add(HistoryStore *hs, const Config *cfg, long long chat_id, l
     }
     hs->time[idx] = time(NULL);
     hs->count++;
-    FILE *f = fopen(cfg->history_file, "a");
+    char path[TGF_PATH_MAX];
+    if (history_path(cfg, path, sizeof path) != 0) return;
+    FILE *f = fopen(path, "a");
     if (f) {
         fprintf(f, "%s %lld\n", key, (long long)hs->time[idx]);
         fclose(f);
@@ -149,24 +160,18 @@ void history_store_prune(HistoryStore *hs, const Config *cfg) {
     }
     if (!pruned) return;
     history_rehash(hs, hs->set_size);
-    size_t tn = strlen(cfg->history_file) + 5;
-    char *tmp = malloc(tn);
-    if (!tmp) {
-        ui_oom("OOM: history prune path");
-        return;
-    }
-    snprintf(tmp, tn, "%s.tmp", cfg->history_file);
+    char path[TGF_PATH_MAX];
+    char tmp[TGF_PATH_MAX];
+    if (history_path(cfg, path, sizeof path) != 0) return;
+    int tl = snprintf(tmp, sizeof tmp, "%s.tmp", path);
+    if (tl <= 0 || (size_t)tl >= sizeof tmp) return;
     FILE *f = fopen(tmp, "w");
-    if (!f) {
-        free(tmp);
-        return;
-    }
+    if (!f) return;
     for (int i = 0; i < hs->set_size; i++) {
         if (hs->set[i]) fprintf(f, "%s %lld\n", hs->set[i], (long long)hs->time[i]);
     }
     fclose(f);
-    rename(tmp, cfg->history_file);
-    free(tmp);
+    rename(tmp, path);
     char b[80];
     snprintf(b, sizeof(b), "History pruned %d old entries", pruned);
     ui_status(b);

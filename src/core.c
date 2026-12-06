@@ -11,8 +11,6 @@
 #include <threads.h>
 #include <unistd.h>
 
-/* ---- events ------------------------------------------------------------ */
-
 tgf_event *ev_new(tgf_event_kind kind) {
     tgf_event *e = calloc(1, sizeof(*e));
     if (e) e->kind = kind;
@@ -102,7 +100,6 @@ bool tgf_next_event(tgf_ctx *c, tgf_event *out) {
     free(c->ev[c->ev_head % c->ev_cap]);
     c->ev_head++;
     mtx_unlock(&c->ev_mtx);
-    /* drain the wake byte */
     char b;
     while (read(c->ev_pipe[0], &b, 1) > 0) {
     }
@@ -235,8 +232,6 @@ static int core_thread(void *arg) {
     return 0;
 }
 
-/* ---- config ------------------------------------------------------------ */
-
 tgf_ctx *tgf_create(const tgf_config *cfg, const tgf_transport *tp) {
     if (!cfg || !tp) return NULL;
     tgf_ctx *c = calloc(1, sizeof(*c));
@@ -320,7 +315,6 @@ void tgf_destroy(tgf_ctx *c) {
     if (!c) return;
     tgf_stop(c);
     if (s_ctx == c) s_ctx = NULL;
-    /* free any queued events */
     for (int i = c->ev_head; i < c->ev_tail; i++) {
         tgf_event *e = c->ev[i % c->ev_cap];
         if (e) {

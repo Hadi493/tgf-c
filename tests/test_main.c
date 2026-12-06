@@ -1,7 +1,9 @@
 #include "tgf.h"
 #include "config.h"
+#include "paths.h"
 
 #include <fcntl.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 static Runtime rt;
@@ -1237,6 +1239,42 @@ static void set_sources(const char *const *names, int n) {
     rt.source_chat_ids = calloc(n, sizeof(long long));
 }
 
+static void test_paths_resolution(void) {
+    char buf[TGF_PATH_MAX];
+
+    setenv("TGF_STATE_DIR", "state/sub", 1);
+    CHECK_LL(paths_state_file("history.txt", buf, sizeof buf), 0);
+    CHECK(strcmp(buf, "state/sub/history.txt") == 0);
+    struct stat st;
+    CHECK_LL(stat("state/sub", &st), 0);
+    CHECK(S_ISDIR(st.st_mode));
+
+    CHECK_LL(paths_state_file("/tmp/tgf-abs.txt", buf, sizeof buf), 0);
+    CHECK(strcmp(buf, "/tmp/tgf-abs.txt") == 0);
+
+    setenv("TGF_CONFIG_PATH", "cfg/custom.json", 1);
+    CHECK_LL(paths_config_file(buf, sizeof buf), 0);
+    CHECK(strcmp(buf, "cfg/custom.json") == 0);
+    CHECK_LL(stat("cfg", &st), 0);
+
+    unsetenv("TGF_STATE_DIR");
+    unsetenv("TGF_CONFIG_PATH");
+    setenv("XDG_STATE_HOME", "xdg-state", 1);
+    CHECK_LL(paths_state_file("seq_tracker.txt", buf, sizeof buf), 0);
+    CHECK(strcmp(buf, "xdg-state/tgf/seq_tracker.txt") == 0);
+    CHECK_LL(paths_state_dir(buf, sizeof buf), 0);
+    CHECK(strcmp(buf, "xdg-state/tgf") == 0);
+
+    setenv("TGF_STATE_DIR", ".", 1);
+    setenv("TGF_CONFIG_PATH", "./config.json", 1);
+    unsetenv("XDG_STATE_HOME");
+    rmdir("state/sub");
+    rmdir("state");
+    rmdir("cfg");
+    rmdir("xdg-state/tgf");
+    rmdir("xdg-state");
+}
+
 static void test_resolve_next_requests(void) {
     const char *names[] = { "@a", "b" };
     set_sources(names, 2);
@@ -1369,10 +1407,13 @@ int main(void) {
         perror("chdir");
         return 1;
     }
+    setenv("TGF_CONFIG_PATH", "./config.json", 1);
+    setenv("TGF_STATE_DIR", ".", 1);
 
     rt.cfg.history_file = strdup("history.txt");
     if (!rt.cfg.history_file) return 1;
 
+    run_test("paths_resolution", test_paths_resolution);
     run_test("empty_batch", test_empty_batch);
     run_test("single_message", test_single_message);
     run_test("two_messages_wire_order", test_two_messages_wire_order);

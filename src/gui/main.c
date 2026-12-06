@@ -1,4 +1,5 @@
 #include "gui.h"
+#include "paths.h"
 
 #include <gtk/gtk.h>
 #include <adwaita.h>
@@ -128,7 +129,9 @@ static void on_activate(GtkApplication *app, gpointer user_data) {
     install_css();
 
     tgf_config cfg;
-    if (tgf_config_load("config.json", &cfg) == TGF_OK) {
+    char cfg_path[TGF_PATH_MAX];
+    bool have_path = paths_config_file(cfg_path, sizeof cfg_path) == 0;
+    if (have_path && tgf_config_load(cfg_path, &cfg) == TGF_OK) {
         snprintf(g_bridge.state.dest, sizeof(g_bridge.state.dest), "%s",
                  cfg.dest_channel ? cfg.dest_channel : "@me");
         g_bridge.state.sequence_direction = cfg.sequence_direction;
@@ -139,7 +142,8 @@ static void on_activate(GtkApplication *app, gpointer user_data) {
     if (!g_core_ctx) {
         const char *err = tgf_config_error();
         char text[512];
-        snprintf(text, sizeof(text), "%s", err ? err : "Cannot load config.json");
+        snprintf(text, sizeof(text), "%s",
+                 have_path ? (err ? err : "Cannot load config") : "Cannot resolve config path");
         g_win = gui_win_new_error(app, &g_bridge, text);
         g_signal_connect(G_OBJECT(gui_win_get_window(g_win)), "destroy", G_CALLBACK(on_window_destroy), NULL);
         return;

@@ -93,7 +93,7 @@ static int run_tests(void)
     cmd_append(&cmd, "-I.", "-Isrc", "-Icore", "-pthread");
     nob_cc_output(&cmd, TEST_BIN);
     cmd_append(&cmd, "tests/test_main.c", "src/tracker.c", "src/history.c", "src/forward.c",
-               "src/config.c", "src/resolve.c", "src/poll.c", "cJSON.c");
+               "src/config.c", "src/paths.c", "src/resolve.c", "src/poll.c", "cJSON.c");
 
     if (!cmd_run(&cmd)) return 0;
 
@@ -114,7 +114,7 @@ static int run_e2e(void)
     nob_cc_output(&cmd, "tests/tgf_e2e");
     cmd_append(&cmd, "tests/test_e2e.c", "tests/transport_fake.c", "src/loop.c", "src/transport.c",
                "src/auth.c", "src/resolve.c", "src/poll.c", "src/tracker.c", "src/history.c",
-               "src/forward.c", "src/config.c", "cJSON.c");
+               "src/forward.c", "src/config.c", "src/paths.c", "cJSON.c");
 
     if (!cmd_run(&cmd)) return 0;
 
@@ -136,7 +136,7 @@ static int run_core(void)
     nob_cc_output(&cmd, "tests/tgf_core");
     cmd_append(&cmd, "tests/test_core.c", "tests/transport_fake.c", "src/core.c", "src/core_cmd.c", "src/core_config.c", "src/loop.c",
                "src/transport.c", "src/auth.c", "src/resolve.c", "src/poll.c", "src/tracker.c",
-               "src/history.c", "src/forward.c", "src/config.c", "src/ui.c", "cJSON.c");
+               "src/history.c", "src/forward.c", "src/config.c", "src/paths.c", "src/ui.c", "cJSON.c");
 
     if (!cmd_run(&cmd)) return 0;
 
@@ -157,7 +157,7 @@ static int run_tsan(void)
     nob_cc_output(&cmd, "tests/tgf_e2e_tsan");
     cmd_append(&cmd, "tests/test_e2e.c", "tests/transport_fake.c", "src/loop.c", "src/transport.c",
                "src/auth.c", "src/resolve.c", "src/poll.c", "src/tracker.c", "src/history.c",
-               "src/forward.c", "src/config.c", "cJSON.c");
+               "src/forward.c", "src/config.c", "src/paths.c", "cJSON.c");
 
     if (!cmd_run(&cmd)) return 0;
 
@@ -214,6 +214,7 @@ static int run_sanitize(void)
     cmd_append(&cmd, "src/history.c");
     cmd_append(&cmd, "src/forward.c");
     cmd_append(&cmd, "src/config.c");
+    cmd_append(&cmd, "src/paths.c");
     cmd_append(&cmd, "src/main.c");
     cmd_append(&cmd, "src/core.c");
     cmd_append(&cmd, "src/core_cmd.c");
@@ -236,7 +237,7 @@ static int build_libtgf(void)
     if (!cmd_run(&m)) return 0;
     nob_log(NOB_INFO, "Building libtgf.a ...");
     const char *srcs[] = {"cJSON.c", "src/tracker.c", "src/history.c", "src/forward.c",
-        "src/config.c", "src/resolve.c", "src/poll.c", "src/loop.c", "src/transport.c",
+        "src/config.c", "src/paths.c", "src/resolve.c", "src/poll.c", "src/loop.c", "src/transport.c",
         "src/transport_tdlib.c", "src/auth.c", "src/core.c", "src/core_cmd.c", "src/core_config.c"};
     int n = (int)(sizeof(srcs) / sizeof(srcs[0]));
     char objs[8192]; objs[0] = 0;
@@ -281,7 +282,7 @@ static int build_gui(void) {
         "cc -Wall -Wextra -O2 -Isrc -Icore -I. -pthread "
         "$(pkg-config --cflags gtk4 libadwaita-1) -o tgf-gui "
         "src/gui/main.c src/gui/bridge.c src/gui/win_main.c src/gui/page_dashboard.c src/gui/page_sources.c src/gui/page_settings.c src/gui/page_signin.c "
-        "src/core.c src/core_cmd.c src/core_config.c src/loop.c src/transport.c src/transport_tdlib.c src/auth.c src/resolve.c src/poll.c src/tracker.c src/history.c src/forward.c src/config.c cJSON.c "
+        "src/core.c src/core_cmd.c src/core_config.c src/loop.c src/transport.c src/transport_tdlib.c src/auth.c src/resolve.c src/poll.c src/tracker.c src/history.c src/forward.c src/config.c src/paths.c cJSON.c "
         "-Ilib/td -Ilib/td/build "
         "$(pkg-config --libs gtk4 libadwaita-1) -Llib/td/build -ltdjson -Wl,-rpath,\\$ORIGIN/lib/td/build");
     return cmd_run(&cmd);

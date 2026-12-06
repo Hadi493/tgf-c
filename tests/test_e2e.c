@@ -316,6 +316,8 @@ int main(void) {
     if (!mkdtemp(tmpl)) { perror("mkdtemp"); return 1; }
     snprintf(dir, sizeof(dir), "%s", tmpl);
     if (chdir(dir) != 0) { perror("chdir"); return 1; }
+    setenv("TGF_CONFIG_PATH", "./config.json", 1);
+    setenv("TGF_STATE_DIR", ".", 1);
 
     run_test("e2e_asc", e2e_asc);
     run_test("e2e_desc", e2e_desc);

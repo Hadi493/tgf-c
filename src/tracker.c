@@ -1,7 +1,10 @@
 #include "tgf.h"
+#include "paths.h"
 
 void tracker_store_load(TrackerStore *ts) {
-    FILE *f = fopen("seq_tracker.txt", "r");
+    char path[TGF_PATH_MAX];
+    if (paths_state_file("seq_tracker.txt", path, sizeof path) != 0) return;
+    FILE *f = fopen(path, "r");
     if (!f) return;
     char line[128];
     while (ts->count < MAX_SEQ_TRACKER && fgets(line, sizeof(line), f)) {
@@ -22,14 +25,19 @@ void tracker_store_load(TrackerStore *ts) {
 }
 
 void tracker_store_save(const TrackerStore *ts) {
-    FILE *f = fopen("seq_tracker.txt.tmp", "w");
+    char path[TGF_PATH_MAX];
+    char tmp[TGF_PATH_MAX];
+    if (paths_state_file("seq_tracker.txt", path, sizeof path) != 0) return;
+    int tl = snprintf(tmp, sizeof tmp, "%s.tmp", path);
+    if (tl <= 0 || (size_t)tl >= sizeof tmp) return;
+    FILE *f = fopen(tmp, "w");
     if (!f) return;
     for (int i = 0; i < ts->count; i++)
         fprintf(f, "%lld %lld %lld %lld %d\n", ts->entries[i].chat_id, ts->entries[i].last_msg_id,
                 ts->entries[i].last_date, ts->entries[i].scan_from_id,
                 ts->entries[i].backfill_done);
     fclose(f);
-    rename("seq_tracker.txt.tmp", "seq_tracker.txt");
+    rename(tmp, path);
 }
 
 void tracker_store_set(TrackerStore *ts, long long chat_id, long long msg_id, long long date) {
@@ -129,7 +137,9 @@ static int pending_push_ram(TrackerStore *ts, long long chat_id, PendingMsg msg)
 
 void tracker_store_pending_append(TrackerStore *ts, long long chat_id, PendingMsg msg) {
     if (!pending_push_ram(ts, chat_id, msg)) return;
-    FILE *f = fopen("seq_pending.txt", "a");
+    char path[TGF_PATH_MAX];
+    if (paths_state_file("seq_pending.txt", path, sizeof path) != 0) return;
+    FILE *f = fopen(path, "a");
     if (!f) return;
     fprintf(f, "%lld %lld %lld %lld %lld\n", chat_id, msg.id, msg.album_id, msg.reply_to_msg_id,
             msg.date);
@@ -137,7 +147,9 @@ void tracker_store_pending_append(TrackerStore *ts, long long chat_id, PendingMs
 }
 
 void seq_pending_load(Runtime *rt) {
-    FILE *f = fopen("seq_pending.txt", "r");
+    char path[TGF_PATH_MAX];
+    if (paths_state_file("seq_pending.txt", path, sizeof path) != 0) return;
+    FILE *f = fopen(path, "r");
     if (!f) return;
     char line[256];
     while (fgets(line, sizeof(line), f)) {
@@ -151,9 +163,14 @@ void seq_pending_load(Runtime *rt) {
 }
 
 static void seq_pending_compact(long long chat_id) {
-    FILE *f = fopen("seq_pending.txt", "r");
+    char path[TGF_PATH_MAX];
+    char tmp[TGF_PATH_MAX];
+    if (paths_state_file("seq_pending.txt", path, sizeof path) != 0) return;
+    int tl = snprintf(tmp, sizeof tmp, "%s.tmp", path);
+    if (tl <= 0 || (size_t)tl >= sizeof tmp) return;
+    FILE *f = fopen(path, "r");
     if (!f) return;
-    FILE *out = fopen("seq_pending.txt.tmp", "w");
+    FILE *out = fopen(tmp, "w");
     if (!out) {
         fclose(f);
         return;
@@ -166,7 +183,7 @@ static void seq_pending_compact(long long chat_id) {
     }
     fclose(f);
     fclose(out);
-    rename("seq_pending.txt.tmp", "seq_pending.txt");
+    rename(tmp, path);
 }
 
 void flush_pending(Runtime *rt, long long src_chat_id) {

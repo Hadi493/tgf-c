@@ -1,4 +1,5 @@
 #include "tgf.h"
+#include "paths.h"
 
 void fwd_queue_push(Runtime *rt, long long src_chat_id, const long long *ids, int count) {
     if (count <= 0) return;
@@ -37,7 +38,12 @@ void fwd_queue_push(Runtime *rt, long long src_chat_id, const long long *ids, in
 }
 
 void fwd_queue_save(Runtime *rt) {
-    FILE *f = fopen("fwd_queue.txt.tmp", "w");
+    char path[TGF_PATH_MAX];
+    char tmp[TGF_PATH_MAX];
+    if (paths_state_file("fwd_queue.txt", path, sizeof path) != 0) return;
+    int tl = snprintf(tmp, sizeof tmp, "%s.tmp", path);
+    if (tl <= 0 || (size_t)tl >= sizeof tmp) return;
+    FILE *f = fopen(tmp, "w");
     if (!f) return;
     for (int i = 0; i < rt->fwd_queue_count; i++) {
         int idx = (rt->fwd_queue_head + i) % rt->fwd_queue_cap;
@@ -53,11 +59,13 @@ void fwd_queue_save(Runtime *rt) {
         fprintf(f, "\n");
     }
     fclose(f);
-    rename("fwd_queue.txt.tmp", "fwd_queue.txt");
+    rename(tmp, path);
 }
 
 void fwd_queue_load(Runtime *rt) {
-    FILE *f = fopen("fwd_queue.txt", "r");
+    char path[TGF_PATH_MAX];
+    if (paths_state_file("fwd_queue.txt", path, sizeof path) != 0) return;
+    FILE *f = fopen(path, "r");
     if (!f) return;
     char line[8192];
     while (fgets(line, sizeof(line), f)) {

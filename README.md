@@ -5,7 +5,7 @@
   <p><strong>Open-source Telegram content forwarding bot written in C</strong></p>
 
   <p>
-    <img src="https://img.shields.io/badge/version-1.3.1-blue" alt="version" />
+    <img src="https://img.shields.io/badge/version-1.4.0-blue" alt="version" />
     <img src="https://img.shields.io/badge/GPL-3.0%20license-blue" alt="GPL-3.0 license" />
   </p>
 </div>
@@ -38,7 +38,7 @@ TGF monitors Telegram channels and automatically forwards new messages to a dest
 git clone https://github.com/Hadi493/tgf-c.git
 cd tgf-c
 
-cp config.json.example config.json
+cp config.json.example ~/.config/tgf/config.json
 # edit config.json with your API credentials and channels
 
 gcc -o nob nob.c
@@ -48,7 +48,9 @@ gcc -o nob nob.c
 
 ## Configuration
 
-Edit `config.json`:
+The app resolves its config at `~/.config/tgf/config.json`
+(`%APPDATA%\tgf\config.json` on Windows), or at `$TGF_CONFIG_PATH` if set. Edit
+the resolved `config.json`:
 
 ```json
 {
@@ -81,7 +83,7 @@ Edit `config.json`:
 ./tgf -d      # debug mode – verbose logs, no dashboard
 ```
 
-On first run you'll be prompted for your phone number, verification code, and 2FA password (if enabled). Session is cached in `tdlib_db/`.
+On first run you'll be prompted for your phone number, verification code, and 2FA password (if enabled). Session is cached in the TDLib state directory (`~/.local/state/tgf/tdlib_db/`).
 
 ## License
 

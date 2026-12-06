@@ -1,4 +1,5 @@
 #include "pages.h"
+#include "paths.h"
 
 #include <gtk/gtk.h>
 #include <adwaita.h>
@@ -90,7 +91,14 @@ GuiWindow *gui_win_new(GtkApplication *app, GuiBridge *b) {
     gtk_widget_add_css_class(connection, "connection-card");
     GtkWidget *connected = gtk_label_new("TDLib connected");
     gtk_label_set_xalign(GTK_LABEL(connected), 0);
-    GtkWidget *session = gtk_label_new("session: tdlib_db/");
+    char db_path[TGF_PATH_MAX];
+    if (paths_state_file("tdlib_db", db_path, sizeof db_path) != 0)
+        snprintf(db_path, sizeof db_path, "tdlib_db");
+    char session_text[TGF_PATH_MAX + 16];
+    snprintf(session_text, sizeof session_text, "session: %s", db_path);
+    GtkWidget *session = gtk_label_new(session_text);
+    gtk_label_set_ellipsize(GTK_LABEL(session), PANGO_ELLIPSIZE_MIDDLE);
+    gtk_widget_set_tooltip_text(session, db_path);
     gtk_label_set_xalign(GTK_LABEL(session), 0);
     gtk_widget_add_css_class(session, "muted");
     gtk_box_append(GTK_BOX(connection), connected);

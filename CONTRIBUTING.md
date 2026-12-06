@@ -38,7 +38,7 @@ Check [issues labeled `good first issue`](https://github.com/Hadi493/tgf-c/issue
 ```bash
 git clone https://github.com/Hadi493/tgf-c.git
 cd tgf-c
-cp config.json.example config.json
+cp config.json.example ~/.config/tgf/config.json   # or %APPDATA%\tgf\config.json on Windows
 gcc -o nob nob.c
 ./nob
 ```

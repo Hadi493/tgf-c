@@ -180,8 +180,6 @@ typedef struct Runtime {
         if (n_ > 0) (pos) += n_;                                                                   \
     } while (0)
 
-// --- functions ---
-
 void ui_status(const char *msg);
 void ui_oom(const char *msg);
 void ui_forwarded(const char *source, const char *dest);

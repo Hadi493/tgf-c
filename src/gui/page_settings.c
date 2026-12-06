@@ -1,4 +1,5 @@
 #include "pages.h"
+#include "paths.h"
 
 #include <gtk/gtk.h>
 #include <adwaita.h>
@@ -66,11 +67,13 @@ static void refresh_from_config(GuiSettings *p) {
 
 static void load_config(GuiSettings *p) {
     tgf_config_free(&p->cfg);
-    if (tgf_config_load("config.json", &p->cfg) != TGF_OK) {
-        memset(&p->cfg, 0, sizeof(p->cfg));
-        p->cfg.forward_delay_sec = 1;
-        p->cfg.history_window_hours = 24;
-    }
+    char path[TGF_PATH_MAX];
+    if (paths_config_file(path, sizeof path) == 0 &&
+        tgf_config_load(path, &p->cfg) == TGF_OK)
+        return;
+    memset(&p->cfg, 0, sizeof(p->cfg));
+    p->cfg.forward_delay_sec = 1;
+    p->cfg.history_window_hours = 24;
 }
 
 static void on_delay_clicked(GtkButton *btn, gpointer user_data) {
@@ -121,8 +124,10 @@ static void on_save_clicked(GtkButton *btn, gpointer user_data) {
     p->cfg.history_window_hours = p->window_hours;
     p->cfg.enable_sequential_forwarding = gtk_switch_get_active(p->seq_switch);
     p->cfg.sequence_direction = gtk_toggle_button_get_active(p->order_btn[1]) ? 1 : 0;
-    if (tgf_config_save("config.json", &p->cfg) != TGF_OK) {
-        gtk_label_set_text(p->error_lbl, "Could not save config.json");
+    char path[TGF_PATH_MAX];
+    if (paths_config_file(path, sizeof path) != 0 ||
+        tgf_config_save(path, &p->cfg) != TGF_OK) {
+        gtk_label_set_text(p->error_lbl, "Could not save config");
         return;
     }
     if (tgf_apply_config(p->bridge->ctx, &p->cfg) != TGF_OK) {
@@ -299,7 +304,12 @@ void gui_page_settings_init(GuiSettings *p, GuiBridge *b) {
     gtk_widget_set_hexpand(preview, FALSE);
     GtkWidget *ph = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
     gtk_widget_set_size_request(ph, -1, 46);
-    GtkWidget *pname = gtk_label_new("config.json");
+    char cfg_path[TGF_PATH_MAX];
+    if (paths_config_file(cfg_path, sizeof cfg_path) != 0)
+        snprintf(cfg_path, sizeof cfg_path, "config.json");
+    GtkWidget *pname = gtk_label_new(cfg_path);
+    gtk_label_set_ellipsize(GTK_LABEL(pname), PANGO_ELLIPSIZE_MIDDLE);
+    gtk_widget_set_tooltip_text(pname, cfg_path);
     gtk_widget_add_css_class(pname, "mono");
     gtk_widget_add_css_class(pname, "card-title");
     GtkWidget *plive = gtk_label_new("live preview");

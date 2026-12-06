@@ -8,6 +8,7 @@
 #include <unistd.h>
 #include "tgf.h"
 #include "tgf_core.h"
+#include "paths.h"
 
 static tgf_ctx *g_ctx = NULL;
 static volatile sig_atomic_t g_stop = 0;
@@ -52,14 +53,14 @@ static int try_submit_pending_auth(tgf_ctx *ctx) {
     return 1;
 }
 
-/* Instance lock on tdlib_db/.
- * tdlib_db/tgf.lock holds the owning PID; stale locks (dead PID) are reused.
- * Acquired before tgf_start (before setTdlibParameters touches tdlib_db/),
- * released on shutdown. */
 static int acquire_instance_lock(void) {
-    mkdir("tdlib_db", 0700);
-    const char *path = "tdlib_db/tgf.lock";
-    FILE *f = fopen(path, "r");
+    char db_dir[TGF_PATH_MAX];
+    char lock_path[TGF_PATH_MAX];
+    if (paths_state_file("tdlib_db", db_dir, sizeof db_dir) != 0 ||
+        paths_state_file("tdlib_db/tgf.lock", lock_path, sizeof lock_path) != 0)
+        return 1;
+    mkdir(db_dir, 0700);
+    FILE *f = fopen(lock_path, "r");
     if (f) {
         long pid = 0;
         if (fscanf(f, "%ld", &pid) == 1 && pid > 0) {
@@ -71,7 +72,7 @@ static int acquire_instance_lock(void) {
         }
         fclose(f);
     }
-    f = fopen(path, "w");
+    f = fopen(lock_path, "w");
     if (!f) return 1;
     fprintf(f, "%d\n", (int)getpid());
     fclose(f);
@@ -79,7 +80,9 @@ static int acquire_instance_lock(void) {
 }
 
 static void release_instance_lock(void) {
-    remove("tdlib_db/tgf.lock");
+    char lock_path[TGF_PATH_MAX];
+    if (paths_state_file("tdlib_db/tgf.lock", lock_path, sizeof lock_path) == 0)
+        remove(lock_path);
 }
 
 int main(int argc, char *argv[]) {
@@ -92,9 +95,14 @@ int main(int argc, char *argv[]) {
     setvbuf(stderr, NULL, _IONBF, 0);
 
     tgf_config cfg;
-    if (tgf_config_load("config.json", &cfg) != TGF_OK) {
+    char cfg_path[TGF_PATH_MAX];
+    if (paths_config_file(cfg_path, sizeof cfg_path) != 0) {
+        fprintf(stderr, "Cannot resolve config path\n");
+        return 1;
+    }
+    if (tgf_config_load(cfg_path, &cfg) != TGF_OK) {
         const char *err = tgf_config_error();
-        fprintf(stderr, "%s\n", err ? err : "Cannot load config.json");
+        fprintf(stderr, "%s\n", err ? err : "Cannot load config");
         return 1;
     }
     if (cfg.num_sources == 0) {

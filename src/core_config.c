@@ -10,8 +10,6 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-/* ---- config ------------------------------------------------------------ */
-
 static char *read_file(const char *path, long *len) {
     FILE *f = fopen(path, "rb");
     if (!f) return NULL;
@@ -248,8 +246,6 @@ void tgf_config_free(tgf_config *cfg) {
     str_array_free(cfg->disabled_channels, cfg->num_disabled);
     memset(cfg, 0, sizeof(*cfg));
 }
-
-/* ---- lifecycle --------------------------------------------------------- */
 
 void config_copy(tgf_config *dst, const tgf_config *src) {
     *dst = *src;
