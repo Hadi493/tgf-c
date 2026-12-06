@@ -274,7 +274,7 @@ static void test_reply_chain_and_parent_duplicate(void) {
         make_msg(3, 0, 0, 100),
     };
     process_msgs(&rt, -100123, msgs, 2);
-    /* TD-22: parent marked grouped, not forwarded again as standalone. */
+    /* Parent marked grouped, not forwarded again as standalone. */
     CHECK_LL(rt.fwd_queue_count, 1);
     CHECK_LL(rt.fwd_queue[0].count, 2);
     CHECK_LL(rt.fwd_queue[0].ids[0], 3);
@@ -285,7 +285,7 @@ static void test_reply_chain_and_parent_duplicate(void) {
 }
 
 static void test_reply_parent_before_child_ascending(void) {
-    /* TD-22: ascending sort puts parent first; parent's processing includes
+    /* Ascending sort puts parent first; parent's processing includes
      * child as its reply child → 1 job, no duplication either way. */
     rt.cfg.enable_sequential_forwarding = 1;
     rt.cfg.sequence_direction = 0;
@@ -482,7 +482,7 @@ static void test_history_normal_empty_noop(void) {
 }
 
 static void test_history_dedupe_uses_src_chat_id(void) {
-    /* TD-11 closed: dedupe read side uses src_chat_id, matching the write side
+    /* Dedupe read side uses src_chat_id, matching the write side
      * in process_msgs (src/forward.c:207). */
     history_store_add(&rt.history, &rt.cfg, -100, 30);
     cJSON *arr = cJSON_CreateArray();
@@ -1154,8 +1154,7 @@ static void test_config_missing_sources(void) {
 }
 
 static void test_config_key_case_sensitive(void) {
-    /* TD-16: config keys are now case-sensitive. Uppercase keys are not
-     * recognized. */
+    /* Config keys are case-sensitive: uppercase keys are not recognized. */
     write_file("config.json", "{\"API_ID\":2,\"API_HASH\":\"y\","
         "\"DEST_CHANNEL\":\"d\",\"SOURCE_CHANNELS\":[\"a\"]}");
     Config cfg;

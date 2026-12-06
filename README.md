@@ -89,4 +89,4 @@ On first run you'll be prompted for your phone number, verification code, and 2F
 
 ## Contributing
 
-Spec-driven: read [AGENTS.md](AGENTS.md) and [specs/README.md](specs/README.md) — amend the owning spec before changing behavior. See [CONTRIBUTING.md](CONTRIBUTING.md) for setup, style, and the PR checklist.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for setup, code style, the build and test gates, and the PR checklist. Behavior changes should come with a test and a README update where relevant.

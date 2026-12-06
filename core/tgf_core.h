@@ -53,14 +53,14 @@ extern const tgf_transport transport_tdlib;
 
 /* ---- config ------------------------------------------------------------ */
 
-/* Same fields as config.json (05 §2). Strings are owned by the struct. */
+/* Same fields as config.json. Strings are owned by the struct. */
 typedef struct {
     int    api_id;
     char  *api_hash;
     char  *dest_channel;
     char **source_channels;
     int    num_sources;
-    char **disabled_channels;   /* optional; 05 §2 */
+    char **disabled_channels;   /* optional */
     int    num_disabled;
     char  *history_file;
     int    forward_delay_sec;

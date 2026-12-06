@@ -119,8 +119,8 @@ build: add macOS support via Homebrew ncurses
 
 ## Pull Request Process
 
-1. **Spec first.** Read `AGENTS.md` and `specs/README.md`: amend the owning
-   spec before changing behavior.
+1. **Understand first.** Read the module you're touching and the behavior it
+   already guarantees before changing anything.
 2. **Small PRs are better.** One feature or fix per PR.
 3. **Run `./nob` and `./nob test`** before submitting — both must pass.
 4. **Update README.md** if you change configuration or behavior.

@@ -19,8 +19,6 @@ static void sig_handler(int sig) {
     g_stop = 1;
 }
 
-/* Try to read pending auth input without blocking. Returns 1 if input was
- * read and submitted, 0 if no input is available yet. */
 static int try_submit_pending_auth(tgf_ctx *ctx) {
     if (pending_auth < 0) return 0;
     fd_set rfds;
@@ -54,7 +52,7 @@ static int try_submit_pending_auth(tgf_ctx *ctx) {
     return 1;
 }
 
-/* Instance lock on tdlib_db/ (spec 10 §8, GUI-074, TD-32).
+/* Instance lock on tdlib_db/.
  * tdlib_db/tgf.lock holds the owning PID; stale locks (dead PID) are reused.
  * Acquired before tgf_start (before setTdlibParameters touches tdlib_db/),
  * released on shutdown. */

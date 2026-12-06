@@ -260,7 +260,6 @@ void config_copy(tgf_config *dst, const tgf_config *src) {
     dst->disabled_channels = str_array_dup(src->disabled_channels, src->num_disabled);
 }
 
-/* Replaces rt->cfg wholesale (frees the previous value). */
 void runtime_config_load(Runtime *rt, const tgf_config *cfg) {
     config_free(&rt->cfg);
     rt->cfg.api_id = cfg->api_id;

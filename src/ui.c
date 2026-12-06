@@ -10,8 +10,8 @@
 #include <curses.h>
 #endif
 
-/* Event-driven dashboard (spec 09 GUI-010: the TUI reads only events, never
- * core internals). main() feeds it with ui_dashboard_event/draw. */
+/* Event-driven dashboard: the TUI reads only events, never core internals.
+ * main() feeds it with ui_dashboard_event/draw. */
 
 #ifndef TGF_NOGUI
 static bool ncurses_ready = false;

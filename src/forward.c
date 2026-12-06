@@ -155,7 +155,7 @@ GroupResult group_batch(const PendingMsg *msgs, int count, int order) {
                 }
             }
             /* Mark the reply parent grouped if present in this batch, so it is not
-             * forwarded again as a standalone message (TD-22). */
+             * forwarded again as a standalone message. */
             if (sorted[i].reply_to_msg_id) {
                 for (int k = 0; k < count; k++) {
                     if (!grouped[k] && k != i && sorted[k].id == sorted[i].reply_to_msg_id) {
