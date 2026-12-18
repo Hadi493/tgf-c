@@ -61,6 +61,9 @@ static void fs(void *c, const char *j) {
     if (sent_n == sent_cap) { sent_cap = sent_cap ? sent_cap * 2 : 16; sent = realloc(sent, sent_cap * sizeof(char *)); }
     sent[sent_n++] = strdup(j);
     mtx_unlock(&sent_mtx);
+    /* Answer close like TDLib does so the graceful-shutdown wait ends at once. */
+    if (strstr(j, "\"@type\":\"close\""))
+        fake_push("{\"@type\":\"updateAuthorizationState\",\"authorization_state\":{\"@type\":\"authorizationStateClosed\"}}");
 }
 static const char *fr(void *c, double t) {
     (void)c; (void)t;

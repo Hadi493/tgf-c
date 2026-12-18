@@ -61,6 +61,39 @@ void gui_state_init(GuiState *s, const char *dest) {
     memset(s, 0, sizeof(*s));
 }
 
+static const char *bare_handle(const char *handle) {
+    if (!handle) return "";
+    if (!strncmp(handle, "t.me/", 5)) handle += 5;
+    if (*handle == '@') handle++;
+    return handle;
+}
+
+static int handle_is_disabled(char *const *disabled, int count, const char *handle) {
+    for (int i = 0; i < count; i++)
+        if (strcmp(bare_handle(disabled[i]), bare_handle(handle)) == 0) return 1;
+    return 0;
+}
+
+void gui_state_seed_sources(GuiState *s, char *const *sources, int count,
+                            char *const *disabled, int disabled_count) {
+    if (!s) return;
+    for (int i = 0; i < count && s->source_count < 64; i++) {
+        const char *handle = sources[i];
+        if (!handle || !handle[0]) continue;
+        int seen = 0;
+        for (int j = 0; j < s->source_count; j++)
+            if (strcmp(bare_handle(s->sources[j].handle), bare_handle(handle)) == 0) {
+                seen = 1;
+                break;
+            }
+        if (seen) continue;
+        GuiSourceRow *r = &s->sources[s->source_count++];
+        snprintf(r->handle, sizeof(r->handle), "%s", handle);
+        r->state = handle_is_disabled(disabled, disabled_count, handle)
+                       ? TGF_SRC_DISABLED : TGF_SRC_SCANNING;
+    }
+}
+
 void gui_bridge_init(GuiBridge *b, tgf_ctx *ctx) {
     memset(b, 0, sizeof(*b));
     b->ctx = ctx;
@@ -107,6 +140,14 @@ void gui_bridge_set_page_event(GuiBridge *b, void (*fn)(GuiBridge *b, const tgf_
     b->page_event = fn;
 }
 
+void gui_bridge_toast(GuiBridge *b, const char *message) {
+    if (b && b->host.toast) b->host.toast(b->host.ctx, message);
+}
+
+void gui_bridge_show_page(GuiBridge *b, int page, const char *handle) {
+    if (b && b->host.show_page) b->host.show_page(b->host.ctx, page, handle);
+}
+
 void gui_bridge_event(GuiBridge *b, tgf_event *ev) {
     GuiState *s = &b->state;
     char buf[512];
@@ -123,14 +164,21 @@ void gui_bridge_event(GuiBridge *b, tgf_event *ev) {
     case TGF_EV_FORWARDED:
         s->metrics.forwarded++;
         source_counter(s, ev->source, 1);
-        snprintf(buf, sizeof(buf), "Forwarded %s #%lld", ev->source ? ev->source : "?", (long long)ev->id);
+        if (ev->id > 0)
+            snprintf(buf, sizeof(buf), "Forwarded %s #%lld", ev->source ? ev->source : "?", (long long)ev->id);
+        else
+            snprintf(buf, sizeof(buf), "Forwarded %s", ev->source ? ev->source : "?");
         log_push(s, buf, TGF_LOG_FORWARDED);
         break;
     case TGF_EV_SKIPPED:
         s->metrics.skipped++;
         source_counter(s, ev->source, 0);
-        snprintf(buf, sizeof(buf), "Skipped %s #%lld (%s)", ev->source ? ev->source : "?",
-                 (long long)ev->id, ev->skip == TGF_SKIP_WINDOW ? "outside window" : "duplicate");
+        if (ev->id > 0)
+            snprintf(buf, sizeof(buf), "Skipped %s #%lld (%s)", ev->source ? ev->source : "?",
+                     (long long)ev->id, ev->skip == TGF_SKIP_WINDOW ? "outside window" : "duplicate");
+        else
+            snprintf(buf, sizeof(buf), "Skipped %s (%s)", ev->source ? ev->source : "?",
+                     ev->skip == TGF_SKIP_WINDOW ? "outside window" : "duplicate");
         log_push(s, buf, TGF_LOG_SKIPPED);
         break;
     case TGF_EV_QUEUE:

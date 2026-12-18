@@ -21,7 +21,7 @@
 #define PATH_MAX 4096
 #endif
 
-#define APP_DIR "tgf"
+#define APP_DIR "TGF"
 
 static const char *env_nonempty(const char *name) {
     const char *v = getenv(name);

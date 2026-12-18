@@ -198,6 +198,8 @@ static int core_thread(void *arg) {
     tgf_ctx *c = arg;
     Runtime *rt = &c->rt;
     LoopState ls = {0};
+    /* 10 §8: silence TDLib logging before the client exists (execute ignores NULL client). */
+    c->tp->execute(NULL, "{\"@type\":\"setLogVerbosityLevel\",\"new_verbosity_level\":0}");
     void *client = c->tp->create();
     if (!client) {
         tgf_event *e = ev_new(TGF_EV_ERROR);
@@ -227,6 +229,17 @@ static int core_thread(void *arg) {
         }
         emit_queue(c);
         emit_source_states(c);
+    }
+    /* 10 §8: close the TDLib client before destroying it. Destroying without close
+     * leaves the binlog/database inconsistent and the next start drops the database,
+     * which silently loses the signed-in session. After a logOut the client is
+     * already in authorizationStateClosed and cannot be closed again. */
+    if (!rt->tdlib_closed) {
+        transport_send(rt, client, "close", "", (RequestId){REQ_NONE, 0, 0});
+        for (int i = 0; i < 40; i++) {
+            const char *res = c->tp->receive(client, 0.2);
+            if (res && strstr(res, "authorizationStateClosed")) break;
+        }
     }
     c->tp->destroy(client);
     return 0;
@@ -273,7 +286,13 @@ tgf_ctx *tgf_create(const tgf_config *cfg, const tgf_transport *tp) {
 
 tgf_status tgf_start(tgf_ctx *c) {
     if (!c) return TGF_ERR_INVALID;
-    if (c->started) return TGF_OK;
+    if (c->started) {
+        /* 10 §8: a logout closed the TDLib client and ended the thread; join it
+         * and start a fresh thread + client instead of returning a dead context. */
+        if (atomic_load(&c->running)) return TGF_OK;
+        thrd_join(c->thread, NULL);
+        c->started = false;
+    }
     Runtime *rt = &c->rt;
     free(rt->source_chat_ids);
     rt->source_chat_ids =
@@ -295,6 +314,8 @@ tgf_status tgf_start(tgf_ctx *c) {
     rt->resolve_index = 0;
     rt->resolve_active = 0;
     rt->fatal = 0;
+    rt->auth_state = -1;
+    rt->tdlib_closed = false;
     atomic_store(&c->running, true);
     if (thrd_create(&c->thread, core_thread, c) != thrd_success) {
         atomic_store(&c->running, false);

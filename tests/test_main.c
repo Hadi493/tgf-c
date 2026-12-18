@@ -1261,9 +1261,9 @@ static void test_paths_resolution(void) {
     unsetenv("TGF_CONFIG_PATH");
     setenv("XDG_STATE_HOME", "xdg-state", 1);
     CHECK_LL(paths_state_file("seq_tracker.txt", buf, sizeof buf), 0);
-    CHECK(strcmp(buf, "xdg-state/tgf/seq_tracker.txt") == 0);
+    CHECK(strcmp(buf, "xdg-state/TGF/seq_tracker.txt") == 0);
     CHECK_LL(paths_state_dir(buf, sizeof buf), 0);
-    CHECK(strcmp(buf, "xdg-state/tgf") == 0);
+    CHECK(strcmp(buf, "xdg-state/TGF") == 0);
 
     setenv("TGF_STATE_DIR", ".", 1);
     setenv("TGF_CONFIG_PATH", "./config.json", 1);
@@ -1271,7 +1271,7 @@ static void test_paths_resolution(void) {
     rmdir("state/sub");
     rmdir("state");
     rmdir("cfg");
-    rmdir("xdg-state/tgf");
+    rmdir("xdg-state/TGF");
     rmdir("xdg-state");
 }
 

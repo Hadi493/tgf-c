@@ -100,6 +100,30 @@ static void on_response(Runtime *r, void *client, cJSON *root, const char *extra
     if (handler) handler(r, client, root, id, argv);
 }
 
+/* 10 §5 / GUI-176: user-facing sentence for known TDLib auth rejections. Unknown codes
+ * pass through verbatim; the raw code stays in the status line and the log. */
+static const char *auth_error_human(const char *code, char *buf, size_t n) {
+    if (!code) return "Sign-in was rejected. Try again.";
+    if (!strcmp(code, "PHONE_NUMBER_INVALID"))
+        return "That phone number looks wrong. Check the country code, e.g. +15550100.";
+    if (!strcmp(code, "PHONE_NUMBER_FLOOD"))
+        return "Too many sign-in attempts. Wait a while, then try again.";
+    if (!strcmp(code, "PHONE_CODE_INVALID"))
+        return "Wrong code. Check the digits and try again.";
+    if (!strcmp(code, "PHONE_CODE_EXPIRED"))
+        return "The code has expired. Go back and request a new one.";
+    if (!strcmp(code, "PASSWORD_HASH_INVALID"))
+        return "Wrong password. Try again.";
+    if (!strcmp(code, "API_ID_INVALID") || !strcmp(code, "API_ID_PUBLISHED_FLOOD"))
+        return "Telegram rejects the API ID or API hash in config.json. Fix them in Settings, then restart the bot.";
+    if (!strncmp(code, "FLOOD_WAIT_", 11)) {
+        long secs = atol(code + 11);
+        snprintf(buf, n, "Telegram asks to wait %ld seconds before trying again.", secs);
+        return buf;
+    }
+    return code;
+}
+
 static void on_error(Runtime *r, void *client, cJSON *root) {
     const char *extra = cJSON_GetStr(root, "@extra");
     const char *msg = cJSON_GetStr(root, "message");
@@ -125,9 +149,24 @@ static void on_error(Runtime *r, void *client, cJSON *root) {
             r->fatal = 1;
             return;
         }
-        if (id.kind == REQ_AUTH_PHONE) { auth_reprompt(r, TGF_AUTH_PHONE); return; }
-        if (id.kind == REQ_AUTH_CODE)  { auth_reprompt(r, TGF_AUTH_CODE);  return; }
-        if (id.kind == REQ_AUTH_PW)    { auth_reprompt(r, TGF_AUTH_PASSWORD); return; }
+        if (id.kind == REQ_AUTH_PHONE || id.kind == REQ_AUTH_CODE || id.kind == REQ_AUTH_PW) {
+            /* 10 §5: auth rejections surface as a scope-auth ERROR event before the
+             * re-prompt, so a frontend can show why the submission failed. */
+            if (r->emit) {
+                tgf_event ev;
+                memset(&ev, 0, sizeof(ev));
+                char friendly[192];
+                ev.kind = TGF_EV_ERROR;
+                ev.scope = TGF_ERR_SCOPE_AUTH;
+                ev.code = code;
+                ev.text = (char *)auth_error_human(msg, friendly, sizeof friendly);
+                r->emit(r, &ev);
+            }
+            auth_reprompt(r, id.kind == REQ_AUTH_PHONE ? TGF_AUTH_PHONE
+                         : id.kind == REQ_AUTH_CODE    ? TGF_AUTH_CODE
+                                                       : TGF_AUTH_PASSWORD);
+            return;
+        }
         if (id.kind == REQ_RESOLVE_SOURCE) resolve_source_failed(r, client, (int)id.chat_id, code);
         if (id.kind == REQ_FORWARD_ONE || id.kind == REQ_FORWARD_BATCH)
             forward_error_handle(r, id, code, msg);

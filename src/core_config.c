@@ -237,6 +237,25 @@ tgf_status tgf_config_save(const char *path, const tgf_config *cfg) {
     return TGF_OK;
 }
 
+tgf_status tgf_config_write_template(const char *path) {
+    if (!path) return TGF_ERR_INVALID;
+    struct stat st;
+    if (stat(path, &st) == 0) return TGF_ERR_IO;
+    char *sources[] = {"channel1", "channel2"};
+    tgf_config cfg;
+    memset(&cfg, 0, sizeof cfg);
+    cfg.api_id = 123456;
+    cfg.api_hash = "YOUR_API_HASH";
+    cfg.dest_channel = "@me";
+    cfg.history_file = "history.txt";
+    cfg.forward_delay_sec = 1;
+    cfg.history_window_hours = 24;
+    cfg.sequence_direction = 0;
+    cfg.source_channels = sources;
+    cfg.num_sources = 2;
+    return tgf_config_save(path, &cfg);
+}
+
 void tgf_config_free(tgf_config *cfg) {
     if (!cfg) return;
     free(cfg->api_hash);

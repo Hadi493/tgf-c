@@ -1,4 +1,5 @@
 #include "tgf.h"
+#include "core_priv.h"
 #include "paths.h"
 
 #include <stdio.h>
@@ -16,7 +17,23 @@ static void json_escape_build(char *buf, size_t size, const char *key, const cha
     buf[pos < (int)size ? pos : (int)size - 1] = 0;
 }
 
+/* 05 §1 / 09 GUI-178: record whether a session is authorized so a frontend can tell
+ * 'saved session' from 'logged out' while the pipeline is stopped. */
+static void session_state_mark(int ready) {
+    char path[TGF_PATH_MAX];
+    if (paths_state_file("session.state", path, sizeof path) != 0) return;
+    if (!ready) {
+        remove(path);
+        return;
+    }
+    FILE *f = fopen(path, "w");
+    if (!f) return;
+    fputs("ready\n", f);
+    fclose(f);
+}
+
 static void emit_auth(Runtime *rt, tgf_auth_state st) {
+    rt->auth_state = (int)st; /* 10 §5: auth submits wait for the matching state */
     if (!rt->emit) return;
     tgf_event ev;
     memset(&ev, 0, sizeof(ev));
@@ -97,33 +114,47 @@ void auth_handle(Runtime *rt, void *client, const char *json) {
         emit_auth(rt, TGF_AUTH_PARAMS);
         emit_conn(rt, TGF_CONN_CONNECTING);
     } else if (strstr(json, "authorizationStateWaitPhoneNumber")) {
+        session_state_mark(0);
         emit_auth(rt, TGF_AUTH_PHONE);
     } else if (strstr(json, "authorizationStateWaitCode")) {
+        session_state_mark(0);
         emit_auth(rt, TGF_AUTH_CODE);
     } else if (strstr(json, "authorizationStateWaitPassword")) {
+        session_state_mark(0);
         emit_auth(rt, TGF_AUTH_PASSWORD);
     } else if (strstr(json, "authorizationStateWaitQrCode")) {
+        session_state_mark(0);
         emit_auth(rt, TGF_AUTH_QR_CODE);
     } else if (strstr(json, "authorizationStateWaitRegistration")) {
+        session_state_mark(0);
         emit_auth(rt, TGF_AUTH_REGISTRATION);
     } else if (strstr(json, "authorizationStateWaitOtherDeviceConfirmation")) {
+        session_state_mark(0);
         emit_auth(rt, TGF_AUTH_OTHER_DEVICE_CONFIRMATION);
     } else if (strstr(json, "authorizationStateReady")) {
         rt->authorized = 1;
+        session_state_mark(1);
         emit_auth(rt, TGF_AUTH_READY);
         emit_conn(rt, TGF_CONN_READY);
         resolve_destination(rt, client);
     } else if (strstr(json, "authorizationStateClosing")) {
         rt->authorized = 0;
+        session_state_mark(0);
         emit_conn(rt, TGF_CONN_LOST);
         emit_auth(rt, TGF_AUTH_CLOSING);
     } else if (strstr(json, "authorizationStateLoggingOut")) {
         rt->authorized = 0;
+        session_state_mark(0);
         emit_conn(rt, TGF_CONN_LOST);
         emit_auth(rt, TGF_AUTH_LOGGING_OUT);
     } else if (strstr(json, "authorizationStateClosed")) {
         rt->authorized = 0;
+        session_state_mark(0);
         emit_conn(rt, TGF_CONN_LOST);
         emit_auth(rt, TGF_AUTH_CLOSING);
+        /* 10 §8: a closed client is terminal; end the thread so the next
+         * tgf_start creates a fresh client and sign-in works again. */
+        rt->tdlib_closed = true;
+        if (rt->core) core_request_stop(rt->core);
     }
 }

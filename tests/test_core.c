@@ -215,6 +215,35 @@ static void test_config_validation(void) {
     remove("cfg_nosrc.json"); remove("cfg_empty.json"); remove("cfg_bad.json");
 }
 
+static void test_config_write_template(void) {
+    remove("cfg_tmpl.json");
+    CHECK_LL(tgf_config_write_template("cfg_tmpl.json"), TGF_OK);
+    struct stat st;
+    CHECK_LL(stat("cfg_tmpl.json", &st), 0);
+    CHECK_LL(st.st_mode & 0777, 0600);
+    tgf_config c;
+    CHECK_LL(tgf_config_load("cfg_tmpl.json", &c), TGF_OK);
+    CHECK_LL(c.api_id, 123456);
+    CHECK_LL(c.num_sources, 2);
+    CHECK_STR(c.source_channels[0], "channel1");
+    CHECK_STR(c.dest_channel, "@me");
+    CHECK_LL(c.forward_delay_sec, 1);
+    CHECK_LL(c.history_window_hours, 24);
+    CHECK_LL(c.enable_sequential_forwarding, 0);
+    tgf_config_free(&c);
+    /* never overwrites an existing file */
+    CHECK_LL(tgf_config_write_template("cfg_tmpl.json"), TGF_ERR_IO);
+    char *txt = read_text("cfg_tmpl.json");
+    CHECK_LL(txt != NULL, 1);
+    if (txt) {
+        CHECK_LL(strstr(txt, "\"api_hash\":\"YOUR_API_HASH\"") != NULL, 1);
+        CHECK_LL(strstr(txt, "\"source_channels\":[\"channel1\",\"channel2\"]") != NULL, 1);
+        CHECK_LL(strstr(txt, "\"dest_channel\":\"@me\"") != NULL, 1);
+    }
+    free(txt);
+    remove("cfg_tmpl.json"); remove("cfg_tmpl.json.tmp");
+}
+
 static void test_disabled_and_source_ops(void) {
     fake_reset();
     tgf_config c = make_cfg_n(3);
@@ -259,6 +288,7 @@ static void test_disabled_and_source_ops(void) {
 
     CHECK_LL(wait_error(ctx, NULL, 0, 1), 0);
     tgf_stop(ctx);
+    CHECK_LL(sent_contains("\"@type\":\"close\""), 1); /* 10 §8: graceful close before destroy */
     tgf_destroy(ctx);
     fake_reset();
 }
@@ -304,6 +334,49 @@ static void test_apply_config_growth(void) {
     CHECK_LL(wait_event(ctx, TGF_EV_PIPELINE_STATE, 3), 1);
     CHECK_LL(wait_error(ctx, NULL, 0, 1), 0);
 
+    tgf_stop(ctx);
+    tgf_destroy(ctx);
+    fake_reset();
+}
+
+static void test_auth_submit_waits_for_state(void) {
+    fake_reset();
+    tgf_config c = make_cfg();
+    tgf_ctx *ctx = tgf_create(&c, &transport_fake);
+    tgf_config_free(&c);
+    CHECK_LL(tgf_start(ctx), TGF_OK);
+    /* 10 §5: submit before TDLib has any auth state must be held, not sent */
+    CHECK_LL(tgf_submit_phone(ctx, "+123456789"), TGF_OK);
+    usleep(250000);
+    CHECK_LL(sent_contains("setAuthenticationPhoneNumber"), 0);
+    push_auth("authorizationStateWaitTdlibParameters");
+    push_auth("authorizationStateWaitPhoneNumber");
+    int sent = 0;
+    for (int i = 0; i < 30 && !sent; i++) {
+        usleep(100000);
+        sent = sent_contains("setAuthenticationPhoneNumber");
+    }
+    CHECK_LL(sent, 1);
+    tgf_stop(ctx);
+    tgf_destroy(ctx);
+    fake_reset();
+}
+
+static void test_logout_restart(void) {
+    fake_reset();
+    tgf_config c = make_cfg_n(1);
+    tgf_ctx *ctx = tgf_create(&c, &transport_fake);
+    tgf_config_free(&c);
+    CHECK_LL(ctx != NULL, 1);
+    CHECK_LL(tgf_start(ctx), TGF_OK);
+    push_auth("authorizationStateReady");
+    CHECK_LL(wait_event(ctx, TGF_EV_AUTH_STATE, 3), 1);
+    push_auth("authorizationStateClosed");
+    CHECK_LL(wait_event(ctx, TGF_EV_AUTH_STATE, 3), 1);
+    usleep(200000); /* thread ends on its own after Closed */
+    CHECK_LL(tgf_start(ctx), TGF_OK); /* fresh thread + client (10 §8) */
+    push_auth("authorizationStateWaitPhoneNumber");
+    CHECK_LL(wait_event(ctx, TGF_EV_AUTH_STATE, 3), 1);
     tgf_stop(ctx);
     tgf_destroy(ctx);
     fake_reset();
@@ -407,6 +480,8 @@ int main(void) {
     printf("%s config_roundtrip\n", failures == before ? "ok  " : "FAIL");
     before = failures; test_config_validation();
     printf("%s config_validation\n", failures == before ? "ok  " : "FAIL");
+    before = failures; test_config_write_template();
+    printf("%s config_write_template\n", failures == before ? "ok  " : "FAIL");
     before = failures; test_auth_events_and_commands();
     printf("%s auth_events_and_commands\n", failures == before ? "ok  " : "FAIL");
     before = failures; test_disabled_and_source_ops();
@@ -415,6 +490,10 @@ int main(void) {
     printf("%s apply_config_growth\n", failures == before ? "ok  " : "FAIL");
     before = failures; test_fatal_resolution();
     printf("%s fatal_resolution\n", failures == before ? "ok  " : "FAIL");
+    before = failures; test_logout_restart();
+    printf("%s logout_restart\n", failures == before ? "ok  " : "FAIL");
+    before = failures; test_auth_submit_waits_for_state();
+    printf("%s auth_submit_waits_for_state\n", failures == before ? "ok  " : "FAIL");
 
     chdir("/");
     rmdir(dir);

@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="tgf.png" width="166" height="144" alt="TGF" />
+  <img src="tgf-banner-logo.svg" width="640" alt="TGF - Telegram Feed" />
   <h1>TGF - Telegram Feed</h1>
 
   <p><strong>Open-source Telegram content forwarding bot written in C</strong></p>
@@ -10,7 +10,7 @@
   </p>
 </div>
 
-TGF monitors Telegram channels and automatically forwards new messages to a destination channel. Lightweight, single-binary, no *bloat*.
+TGF monitors Telegram channels and automatically forwards new messages to a destination channel. Lightweight, written in C, no *bloat*. Ships two frontends over one core: a terminal dashboard (`./tgf`) and a GTK4 desktop app (`./tgf-gui`).
 
 ## Features
 
@@ -22,15 +22,17 @@ TGF monitors Telegram channels and automatically forwards new messages to a dest
 - **History window** – Only forward messages from the last N hours
 - **Sequential forwarding** – Collects all history first, then forwards messages in chronological order (asc/desc)
 - **Backfill resume** – Persists scan state across restarts so no messages are missed
-- **Dashboard** – Live terminal UI showing status (disable with `-d`)
-- **Single binary** – TDLib is vendored; needs ncurses (CMake only to build TDLib from source)
+- **Terminal dashboard** – Live terminal UI showing status (disable with `-d`)
+- **GTK4 desktop app** – Live dashboard, source management, config editor with live preview, and a first-run setup + sign-in wizard (`./tgf-gui`)
+- **Vendored TDLib** – TDLib is vendored and built from source by the build script (CMake only to build TDLib)
 
 ## Requirements
 
 - GCC or Clang
-- ncurses development library (Linux/macOS)
+- ncurses development library (terminal app)
+- GTK4 and libadwaita (desktop app only, Arch: `gtk4` `libadwaita`; `pkg-config` needed)
 - A [Telegram API ID and hash](https://my.telegram.org/apps)
-- CMake & `make` (only if rebuilding TDLib from source)
+- CMake (only when TDLib has to be built from source; the build script does this automatically on the first build)
 
 ## Quick Start
 
@@ -38,25 +40,40 @@ TGF monitors Telegram channels and automatically forwards new messages to a dest
 git clone https://github.com/Hadi493/tgf-c.git
 cd tgf-c
 
-cp config.json.example ~/.config/tgf/config.json
-# edit config.json with your API credentials and channels
-
 gcc -o nob nob.c
-./nob
-./tgf
+./nob          # terminal app: ./tgf
+./nob gui      # desktop app:  ./tgf-gui
+./nob test     # run the test suites (ASan/UBSan)
+```
+
+The desktop app opens a first-run setup window when no `config.json` exists, and
+creates it on save. The terminal app asks for your API ID, API hash, source
+channels, and destination channel, then writes `~/.config/TGF/config.json`
+(mode `0600`). Without a terminal it writes a placeholder config instead and
+asks you to edit it.
+
+**Upgrading from an older build:** the product name is now upper case, so the
+profile moved. Move the old directories once to keep your config and session:
+
+```sh
+mv ~/.config/tgf ~/.config/TGF
+mv ~/.local/state/tgf ~/.local/state/TGF
 ```
 
 ## Configuration
 
-The app resolves its config at `~/.config/tgf/config.json`
-(`%APPDATA%\tgf\config.json` on Windows), or at `$TGF_CONFIG_PATH` if set. Edit
-the resolved `config.json`:
+The app resolves its config at `~/.config/TGF/config.json`
+(`%APPDATA%\TGF\config.json` on Windows), or at `$TGF_CONFIG_PATH` if set.
+State files (history, tracker, TDLib session) live in
+`~/.local/state/TGF/`, or `$TGF_STATE_DIR` if set. Edit the resolved
+`config.json`:
 
 ```json
 {
     "api_id": 123456,
     "api_hash": "YOUR_API_HASH",
     "source_channels": ["@channel1", "@channel2"],
+    "disabled_channels": [],
     "dest_channel": "@me",
     "history_file": "history.txt",
     "forward_delay_sec": 10,
@@ -70,7 +87,9 @@ the resolved `config.json`:
 |---|---|
 | `api_id` / `api_hash` | From [my.telegram.org](https://my.telegram.org/apps) |
 | `source_channels` | Channels to monitor |
+| `disabled_channels` | Optional list of channels to keep configured but skip (default: `[]`) |
 | `dest_channel` | Where to forward (`@me` for Saved Messages) |
+| `history_file` | Dedupe log name; relative names live in the state directory (default: `history.txt`) |
 | `forward_delay_sec` | Seconds between forwards (default: 1) |
 | `enable_sequential_forwarding` | Enable sequential (ordered) forwarding (default: false) |
 | `sequence_direction` | Sort order: `"asc"` (old→new) or `"desc"` (new→old) (default: asc) |
@@ -79,11 +98,12 @@ the resolved `config.json`:
 ## Usage
 
 ```bash
-./tgf         # normal mode – shows dashboard
-./tgf -d      # debug mode – verbose logs, no dashboard
+./tgf            # terminal app – live dashboard
+./tgf -d         # debug mode – status lines on stdout, no dashboard
+./tgf-gui        # desktop app (./nob run-gui builds and launches it)
 ```
 
-On first run you'll be prompted for your phone number, verification code, and 2FA password (if enabled). Session is cached in the TDLib state directory (`~/.local/state/tgf/tdlib_db/`).
+On first run the app asks for your phone number, verification code, and 2FA password (if enabled). The session is cached in the TDLib state directory (`~/.local/state/TGF/tdlib_db/`). In the desktop app, sign-in lives on the **Session** page, and the bot only connects once you press **Start bot**.
 
 ## License
 

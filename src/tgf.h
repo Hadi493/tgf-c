@@ -141,6 +141,8 @@ typedef struct Runtime {
     const tgf_transport *tp;
 
     int authorized;
+    int auth_state;    /* tgf_auth_state from TDLib, -1 until the first update (10 §5) */
+    bool tdlib_closed; /* TDLib client reached authorizationStateClosed (10 §8) */
     int dest_resolved;
     long long dest_chat_id;
     long long *source_chat_ids;

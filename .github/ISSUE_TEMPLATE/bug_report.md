@@ -21,7 +21,7 @@ What should have happened instead.
 
 **System (please complete):**
  - OS: [e.g. Ubuntu 24.04]
- - `tgf` version: [e.g. v1.3.1 or commit hash]
+ - `TGF` version: [e.g. v1.3.1 or commit hash]
  - TDLib: [system-installed or vendored in lib/td/build/]
 
 **Config (redact api_id and api_hash):**

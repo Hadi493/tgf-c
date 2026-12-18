@@ -54,6 +54,10 @@ struct tgf_ctx {
 tgf_event *ev_new(tgf_event_kind kind);
 void ev_emit(tgf_ctx *c, tgf_event *e);
 void drain_cmds(tgf_ctx *c, void *client);
+/* 10 §8: end the core thread (used when TDLib closes after a logout). */
+static inline void core_request_stop(tgf_ctx *c) {
+    if (c) atomic_store(&c->running, false);
+}
 void config_copy(tgf_config *dst, const tgf_config *src);
 void runtime_config_load(Runtime *rt, const tgf_config *cfg);
 int handle_matches(const char *a, const char *b);

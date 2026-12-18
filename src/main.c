@@ -8,6 +8,7 @@
 #include <unistd.h>
 #include "tgf.h"
 #include "tgf_core.h"
+#include "bootstrap.h"
 #include "paths.h"
 
 static tgf_ctx *g_ctx = NULL;
@@ -100,6 +101,7 @@ int main(int argc, char *argv[]) {
         fprintf(stderr, "Cannot resolve config path\n");
         return 1;
     }
+    if (access(cfg_path, F_OK) != 0 && !bootstrap_config(cfg_path)) return 1;
     if (tgf_config_load(cfg_path, &cfg) != TGF_OK) {
         const char *err = tgf_config_error();
         fprintf(stderr, "%s\n", err ? err : "Cannot load config");

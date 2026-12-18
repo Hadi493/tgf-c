@@ -38,12 +38,12 @@ Check [issues labeled `good first issue`](https://github.com/Hadi493/tgf-c/issue
 ```bash
 git clone https://github.com/Hadi493/tgf-c.git
 cd tgf-c
-cp config.json.example ~/.config/tgf/config.json   # or %APPDATA%\tgf\config.json on Windows
+cp config.json.example ~/.config/TGF/config.json   # or %APPDATA%\TGF\config.json on Windows
 gcc -o nob nob.c
 ./nob
 ```
 
-This builds the `tgf` binary. You need:
+This builds the `TGF` binary. You need:
 - GCC or Clang
 - CMake & make (only if building TDLib from source)
 - ncurses dev library (Linux/macOS only)
@@ -142,7 +142,7 @@ Open an issue at https://github.com/Hadi493/tgf-c/issues/new/choose
 
 Include:
 - OS and version
-- `tgf` version (commit hash; there is no `-v` flag)
+- `TGF` version (commit hash; there is no `-v` flag)
 - Config file (redact API credentials)
 - Steps to reproduce
 - Expected vs actual behavior

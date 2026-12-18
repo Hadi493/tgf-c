@@ -234,6 +234,13 @@ static void exec_cmd(tgf_ctx *c, void *client, const tgf_cmd *k) {
     }
 }
 
+static int auth_cmd_expected(int kind) {
+    if (kind == CMD_PHONE) return TGF_AUTH_PHONE;
+    if (kind == CMD_CODE) return TGF_AUTH_CODE;
+    if (kind == CMD_PW) return TGF_AUTH_PASSWORD;
+    return -1;
+}
+
 void drain_cmds(tgf_ctx *c, void *client) {
     for (;;) {
         mtx_lock(&c->cmd_mtx);
@@ -241,7 +248,26 @@ void drain_cmds(tgf_ctx *c, void *client) {
             mtx_unlock(&c->cmd_mtx);
             break;
         }
-        tgf_cmd k = c->cmd[c->cmd_head % c->cmd_cap];
+        tgf_cmd *peek = &c->cmd[c->cmd_head % c->cmd_cap];
+        int expect = auth_cmd_expected(peek->kind);
+        if (expect >= 0 && c->rt.auth_state != expect) {
+            /* 10 §5: hold the submit until TDLib reaches its auth state; a stale
+             * submit for a different state is dropped. */
+            if (c->rt.auth_state < 0 || c->rt.auth_state == TGF_AUTH_PARAMS) {
+                mtx_unlock(&c->cmd_mtx);
+                break;
+            }
+            tgf_cmd stale = *peek;
+            c->cmd_head++;
+            mtx_unlock(&c->cmd_mtx);
+            if (stale.has_cfg) tgf_config_free(&stale.cfg);
+            if (stale.s) {
+                memset(stale.s, 0, strlen(stale.s));
+                free(stale.s);
+            }
+            continue;
+        }
+        tgf_cmd k = *peek;
         c->cmd_head++;
         mtx_unlock(&c->cmd_mtx);
         exec_cmd(c, client, &k);

@@ -35,6 +35,20 @@ void ui_status(const char *msg) { snprintf(rt.status_msg, sizeof(rt.status_msg),
 void ui_oom(const char *msg) { ui_status(msg); }
 void ui_forwarded(const char *s, const char *d) { (void)s; (void)d; }
 
+/* Captures events the core emits so tests can assert on them (10 §5). */
+static struct { int kind; int scope; int auth; int code; char text[192]; } ev_log[16];
+static int ev_n;
+static void capture_emit(Runtime *r, const tgf_event *ev) {
+    (void)r;
+    if (ev_n >= 16) return;
+    ev_log[ev_n].kind = ev->kind;
+    ev_log[ev_n].scope = ev->scope;
+    ev_log[ev_n].auth = ev->auth;
+    ev_log[ev_n].code = ev->code;
+    snprintf(ev_log[ev_n].text, sizeof ev_log[ev_n].text, "%s", ev->text ? ev->text : "");
+    ev_n++;
+}
+
 static cJSON *msg_obj(long long id, long long date, long long album, long long reply, long long chat) {
     cJSON *m = cJSON_CreateObject();
     cJSON_AddNumberToObject(m, "id", (double)id);
@@ -95,14 +109,18 @@ static void reset_state(void) {
     memset(&rt.cfg, 0, sizeof(rt.cfg));
     rt.authorized = rt.dest_resolved = rt.source_count = rt.resolve_index = rt.resolve_active = rt.fatal = 0;
     rt.src_name = "unknown"; rt.status_msg[0] = 0; rt.fatal_msg[0] = 0;
+    rt.emit = NULL; ev_n = 0;
     fake_reset();
     remove("history.txt"); remove("seq_tracker.txt"); remove("seq_pending.txt");
     remove("fwd_queue.txt"); remove("fwd_queue.txt.tmp"); remove("config.json");
+    remove("session.state");
 }
 
 static void setup(int sequential, int ordering, int direction, int delay) {
     reset_state();
     rt.tp = &transport_fake;
+    rt.emit = capture_emit;
+    ev_n = 0;
     rt.cfg.history_window_hours = 0;
     rt.cfg.enable_sequential_forwarding = sequential;
     rt.cfg.enable_ordering = ordering;
@@ -259,12 +277,39 @@ static void e2e_auth_params_fatal(void) {
     CHECK_STR_CONTAINS(rt.fatal_msg, "Failed to set TDLib parameters");
 }
 
+static void e2e_auth_error_mapping(void) {
+    setup(0, 1, 0, 0);
+    push_error("auth_phone", 400, "PHONE_NUMBER_INVALID");
+    run_ticks(2);
+    CHECK_LL(ev_n, 2);
+    CHECK_LL(ev_log[0].kind, TGF_EV_ERROR);
+    CHECK_LL(ev_log[0].scope, TGF_ERR_SCOPE_AUTH);
+    CHECK_STR_CONTAINS(ev_log[0].text, "looks wrong");
+    CHECK_STR_CONTAINS(rt.status_msg, "PHONE_NUMBER_INVALID");
+    ev_n = 0;
+    push_error("auth_code", 420, "FLOOD_WAIT_42");
+    run_ticks(2);
+    CHECK_STR_CONTAINS(ev_log[0].text, "42 seconds");
+    ev_n = 0;
+    push_error("auth_pw", 400, "SOMETHING_NEW");
+    run_ticks(2);
+    CHECK_STR_CONTAINS(ev_log[0].text, "SOMETHING_NEW");
+}
+
 static void e2e_auth_phone_reprompt(void) {
     setup(0, 1, 0, 0);
     push_error("auth_phone", 400, "Invalid phone");
     run_ticks(2);
     CHECK_LL(rt.fatal, 0);
     CHECK_STR_CONTAINS(rt.status_msg, "ERROR [auth_phone]");
+    /* 10 §5: the rejection surfaces as a scope-auth ERROR event, then the re-prompt. */
+    CHECK_LL(ev_n, 2);
+    CHECK_LL(ev_log[0].kind, TGF_EV_ERROR);
+    CHECK_LL(ev_log[0].scope, TGF_ERR_SCOPE_AUTH);
+    CHECK_LL(ev_log[0].code, 400);
+    CHECK_STR_CONTAINS(ev_log[0].text, "Invalid phone");
+    CHECK_LL(ev_log[1].kind, TGF_EV_AUTH_STATE);
+    CHECK_LL(ev_log[1].auth, TGF_AUTH_PHONE);
 }
 
 static void e2e_resolve_dest_fatal(void) {
@@ -273,6 +318,28 @@ static void e2e_resolve_dest_fatal(void) {
     run_ticks(2);
     CHECK_LL(rt.fatal, 1);
     CHECK_STR_CONTAINS(rt.fatal_msg, "Failed to resolve destination");
+}
+
+static void e2e_auth_session_marker(void) {
+    setup(0, 1, 0, 0);
+    FILE *f = fopen("session.state", "r");
+    CHECK(f == NULL);
+    if (f) fclose(f);
+    push_auth_state("authorizationStateReady");
+    run_ticks(2);
+    char buf[16] = {0};
+    f = fopen("session.state", "r");
+    CHECK(f != NULL);
+    if (f) {
+        if (!fgets(buf, sizeof buf, f)) buf[0] = 0;
+        fclose(f);
+    }
+    CHECK_STR_CONTAINS(buf, "ready");
+    push_auth_state("authorizationStateWaitPhoneNumber");
+    run_ticks(2);
+    f = fopen("session.state", "r");
+    CHECK(f == NULL);
+    if (f) fclose(f);
 }
 
 static void e2e_auth_qr_code(void) {
@@ -329,6 +396,8 @@ int main(void) {
     run_test("e2e_forward_transient_drop", e2e_forward_transient_drop);
     run_test("e2e_auth_params_fatal", e2e_auth_params_fatal);
     run_test("e2e_auth_phone_reprompt", e2e_auth_phone_reprompt);
+    run_test("e2e_auth_error_mapping", e2e_auth_error_mapping);
+    run_test("e2e_auth_session_marker", e2e_auth_session_marker);
     run_test("e2e_resolve_dest_fatal", e2e_resolve_dest_fatal);
     run_test("e2e_auth_qr_code", e2e_auth_qr_code);
     run_test("e2e_auth_registration", e2e_auth_registration);

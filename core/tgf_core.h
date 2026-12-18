@@ -72,6 +72,9 @@ typedef struct {
 
 tgf_status tgf_config_load(const char *path, tgf_config *out);
 tgf_status tgf_config_save(const char *path, const tgf_config *cfg);
+/* Writes the placeholder config used by the first-run fallback (05 §2.3).
+ * Returns TGF_ERR_IO and leaves the file alone when the path already exists. */
+tgf_status tgf_config_write_template(const char *path);
 /* Human-readable reason for the last tgf_config_load failure. Startup-only;
  * static storage, not thread-safe. NULL when the last load succeeded. */
 const char *tgf_config_error(void);

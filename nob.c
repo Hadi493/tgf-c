@@ -13,11 +13,11 @@ static void clean(void)
     cmd_append(&rm, "rmdir", "/s", "/q", TD_BUILD);
     cmd_run(&rm);
     rm.count = 0;
-    cmd_append(&rm, "del", "/f", "tgf.exe", "nob.old");
+    cmd_append(&rm, "del", "/f", "TGF.exe", "tgf.exe", "nob.old");
     cmd_run(&rm);
 #else
     Cmd rm = {0};
-    cmd_append(&rm, "rm", "-rf", TD_BUILD, "tgf", "tgf-gui", TEST_BIN, "tests/tgf_e2e", "tests/tgf_e2e_tsan", "tests/tgf_core", "nob.old");
+    cmd_append(&rm, "rm", "-rf", TD_BUILD, "TGF", "TGF-gui", TEST_BIN, "tests/TGF_e2e", "tests/TGF_e2e_tsan", "tests/TGF_core", "tgf", "tgf-gui", "tests/tgf_tests", "tests/tgf_e2e", "tests/tgf_e2e_tsan", "tests/tgf_core", "nob.old");
     cmd_run(&rm);
 #endif
 }
@@ -216,6 +216,7 @@ static int run_sanitize(void)
     cmd_append(&cmd, "src/config.c");
     cmd_append(&cmd, "src/paths.c");
     cmd_append(&cmd, "src/main.c");
+    cmd_append(&cmd, "src/bootstrap.c");
     cmd_append(&cmd, "src/core.c");
     cmd_append(&cmd, "src/core_cmd.c");
     cmd_append(&cmd, "src/core_config.c");
@@ -281,7 +282,7 @@ static int build_gui(void) {
     cmd_append(&cmd, "sh", "-c",
         "cc -Wall -Wextra -O2 -Isrc -Icore -I. -pthread "
         "$(pkg-config --cflags gtk4 libadwaita-1) -o tgf-gui "
-        "src/gui/main.c src/gui/bridge.c src/gui/win_main.c src/gui/page_dashboard.c src/gui/page_sources.c src/gui/page_settings.c src/gui/page_signin.c "
+        "src/gui/main.c src/gui/bridge.c src/gui/win_main.c src/gui/page_dashboard.c src/gui/page_sources.c src/gui/page_settings.c src/gui/page_signin.c src/gui/page_setup.c src/gui/theme.c "
         "src/core.c src/core_cmd.c src/core_config.c src/loop.c src/transport.c src/transport_tdlib.c src/auth.c src/resolve.c src/poll.c src/tracker.c src/history.c src/forward.c src/config.c src/paths.c cJSON.c "
         "-Ilib/td -Ilib/td/build "
         "$(pkg-config --libs gtk4 libadwaita-1) -Llib/td/build -ltdjson -Wl,-rpath,\\$ORIGIN/lib/td/build");
@@ -414,7 +415,7 @@ int main(int argc, char **argv)
     cmd_append(&cmd, "-I.", "-Isrc", "-Icore", "-pthread");
     cmd_append(&cmd, "-O3");
     nob_cc_output(&cmd, "tgf");
-    cmd_append(&cmd, "src/main.c", "src/ui.c", "libtgf.a");
+    cmd_append(&cmd, "src/main.c", "src/ui.c", "src/bootstrap.c", "libtgf.a");
     /* Keep static archive dependencies after the archive for linkers using --as-needed. */
     cmd_append(&cmd, "-ltdjson", "-lncurses");
 
